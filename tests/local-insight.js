@@ -23,7 +23,7 @@ function runtime() {
   c.ensureAstrologyBodyKeys(); return c;
 }
 const c = runtime();
-for (const file of ['js/insight.js','js/plain-reading.js','js/report.js']) vm.runInContext(read(file),c);
+for (const file of ['js/data/relationship-meanings.js','js/insight.js','js/plain-reading.js','js/report.js']) vm.runInContext(read(file),c);
 c.assert=require('node:assert/strict');
 vm.runInContext(`
 var total=0, storyCount=0;
@@ -66,4 +66,87 @@ for(var i=0;i<78;i++)for(var rev of [true,false])for(var cat of ['career','gener
   assert.equal(reading.focus.length,3);
 }
 console.log('312 three-card cases passed');
+`,c);
+
+// Test the actual five roles. Do not count an altered citation as a different reading.
+vm.runInContext(`
+{
+  const spread=(ids,mask=0)=>ids.map((id,i)=>({card:TAROT.find(t=>t.id===id),reversed:!!(mask&(1<<i)),pos:TAROT_SPREADS.relationship.positions[i]}));
+  const ids=['swords-9','pentacles-A','cups-Queen','pentacles-10','m9'];
+  const draw=spread(ids,24);
+  const report=(stage=0,input)=>RelationshipReport.chapters(draw,stage,null,null,input);
+  const chapters=[0,1,2,3].map(stage=>report(stage));
+  for(let i=0;i<7;i++) assert.equal(new Set(chapters.map(ch=>ch[i].body)).size,4,'stage '+i);
+  assert.match(chapters[0][2].body,/週日/);
+  assert.match(chapters[0][4].body,/穩定交往/);
+  assert.match(chapters[1][4].body,/分工|提醒/);
+  assert.match(chapters[2][4].body,/分開/);
+  assert.equal(chapters[0][4].basis,'錢幣王牌正位 × 錢幣十逆位');
+  assert.match(chapters[0][5].body,/沉默/);
+  assert(!RelationshipReport.chapters(spread(ids,16),0)[4].body.includes('錢幣十逆位'));
+  assert.throws(()=>Insight.story([...draw.slice(0,4),draw[0]],0));
+  const deck=TAROT.flatMap(card=>[false,true].map(reversed=>({card,reversed})));
+  assert.equal(Object.keys(RELATIONSHIP_MEANINGS).length,78);
+  const profiles=deck.map(d=>RELATIONSHIP_MEANINGS[d.card.id][+d.reversed]);
+  for(const i of [1,2,3,4]) {
+    assert.equal(new Set(profiles.map(row=>row[i])).size,156);
+    assert(profiles.every(row=>row[i].length>5));
+  }
+  assert(profiles.every(row=>/^[ABCSFR]$/.test(row[0])));
+  const checks=new Set(), pairs=new Set();
+  let comparisons=0;
+  for(let i=0;i<deck.length;i++) {
+    const a=deck[i], other=deck.filter(d=>d.card!==a.card&&!d.reversed).slice(-4);
+    const hand=[...other.slice(0,3),a,other[3]];
+    checks.add(Insight.story(hand,0).check);
+    for(let j=i+1;j<deck.length;j++) {
+      const b=deck[j];
+      if(a.card===b.card) continue;
+      const rest=other.filter(d=>d.card!==b.card).slice(0,3);
+      const first=Insight.story([a,b,...rest],0);
+      const second=Insight.story([b,a,...rest],0);
+      assert.notEqual(first.pair,second.pair);
+      assert.equal(first.gap,second.gap);
+      pairs.add(first.pair);
+      comparisons++;
+    }
+  }
+  assert.equal(comparisons,12012);
+  assert.equal(checks.size,156);
+  for(let i=0;i<78;i++) for(let flip=0;flip<32;flip++) {
+    const mixed=spread([0,17,29,41,53].map(k=>TAROT[(i+k)%78].id),flip);
+    const rows=RelationshipReport.chapters(mixed,flip%4);
+    assert.equal(rows.length,7);
+    assert(rows.every(row=>row.title&&row.basis&&row.body&&!/undefined|NaN|最近哪句話有兩種解釋|一方越急著確認/.test(row.body)));
+    for(const d of mixed) assert(rows.some(r=>r.basis.includes(Insight.read(d).label)));
+  }
+  const questions=['會有進展嗎','怎麼溝通比較好','可以復合嗎','該告白嗎','對方喜歡我嗎','我該主動嗎','值得繼續等嗎','能長久嗎','他是不是有別人','何時會有結果'];
+  assert.deepEqual(questions.map(question=>Insight.context(0,{question}).focus),Insight.focuses.map(t=>t[0]));
+  assert.equal(new Set(questions.map(question=>report(0,{question})[0].body)).size,10);
+  assert(Insight.context(1,{question:'接下來呢'}).fallback);
+  assert.equal(Insight.context(3,{question:'接下來呢',focus:'timing'}).focus,'timing');
+  const inputs=['對方說不要再聯絡','已讀不回','一直都是我先找他','他主動改約週日','連續取消兩次','昨天大吵','我們遠距離','他最近加班','每天聊天','忽冷忽熱','家人不同意'];
+  const events=inputs.map(background=>Insight.context(0,{background}).event);
+  assert.deepEqual(events,['stop','silent','solo','reschedule','cancel','conflict','distance','busy','chat','uneven','family']);
+  const changed=inputs.map(background=>report(0,{background,question:'我該主動嗎'}));
+  for(const i of [0,1,6]) assert.equal(new Set(changed.map(rows=>rows[i].body)).size,inputs.length);
+  for(const message of ['我怕被拒絕','他會不會拒絕我','他沒有拒絕我','我該不該再聯絡','我要不要再聯絡他','他是不是只把我當朋友','他會封鎖我嗎']) {
+    assert.notEqual(Insight.context(0,{question:message}).event,'stop',message);
+  }
+  for(const background of ['他封鎖我了','他已經拒絕我','她只想當朋友','他叫我別再找他','他說不要再聯絡了']) {
+    for(let stage=0;stage<4;stage++) {
+      const rows=report(stage,{question:'我應該主動嗎',background,focus:'confess'});
+      assert.match(rows[0].body,/尊重/);
+      assert.match(rows[6].body,/停止追問/);
+      assert(!rows[5].title.includes('繼續曖昧'));
+      assert(!rows.some(row=>row.body.includes('可以簡短說一次')));
+    }
+  }
+  const privateText='私密背景只留記憶體';
+  const full=RelationshipReport.chapters(draw,2,model,null,{background:privateText+'已讀不回',question:'我該主動嗎'});
+  assert.equal(full.length,12);
+  assert(!JSON.stringify(full).includes(privateText));
+  assert.equal(full[11].body,report(2,{background:'已讀不回',question:'我該主動嗎'})[6].body);
+  console.log(comparisons+' role swaps, '+pairs.size+' distinct pair readings, '+checks.size+' blind spots, 2496 orientation cases, 10 intents and 11 situations passed');
+}
 `,c);

@@ -5077,7 +5077,9 @@ var _shuffleTimer = null;
 function startReading() {
   var data = state.deck === 'tarot' ? TAROT : LENORMAND;
   state.drawn = [];
-  state.picked = [];
+  // A reshuffle belongs to the same question and private Studio draft.
+  if (state.phase === 'picking' && state.deck === 'tarot' && state.spread === 'relationship') state.picked.length = 0;
+  else state.picked = [];
   state.phase = 'focus';
   render();
   clearTimeout(_shuffleTimer);

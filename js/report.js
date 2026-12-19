@@ -65,21 +65,13 @@ var RelationshipReport = (function () {
     return [phrase+chosen.lead+'對照'+card.label+'，'+step,
       card.label+' × '+chosen.aspects.slice(0,2).map(synastryAspectLine).join('、')];
   }
-  function chapters(draw,stage,comparison,windows) {
-    var s=Insight.story(draw,stage), d=s.cards, list=[];
+  function chapters(draw,stage,comparison,windows,input) {
+    const plan=Insight.plan(draw,stage,input), s=plan.story, list=[];
     function add(title,body,basis) {
       if(!title || !body || /undefined|NaN|\[object Object\]/.test(body+(basis||''))) throw Error('資料不完整');
       list.push({title:title,body:body,basis:basis||''});
     }
-    var bond=d[2], obstacle=d[3], next=d[4];
-    var lead=s.answer+'從彼此的連結來看，'+bond.label+'帶出的主題是「'+bond.text+'」。';
-    if(s.gap && stage===0 && !/[FS]/.test(next.code+bond.code))lead='可以先說說你喜歡彼此相處的哪些時刻，暫時不用急著確定關係。'+bond.label+'指向「'+bond.text+'」，但雙方對親近的步調可能不同。';
-    add('你們現在走到哪裡？',lead,bond.label+' · 彼此的連結');
-    add('你想確認的事','在你的感受位置，'+d[0].label+'指向「'+d[0].text+'」。回想最近一次讓你特別在意的互動。當時，你希望對方給你什麼回應？',d[0].label+' · 你的感受');
-    add('對方的回應怎麼看？',d[1].label+'提供了一種解釋：「'+d[1].text+'」。這無法證明對方的心意。'+s.pair,d[0].label+' × '+d[1].label);
-    add('為什麼會卡在這裡？',obstacle.label+'提醒你留意「'+obstacle.text+'」。'+s.tension,bond.label+' × '+obstacle.label);
-    add('一個值得確認的盲點',s.check,obstacle.label+' · 關係中的挑戰');
-    add('如果照目前的方式相處',next.label+'描繪的可能方向是「'+next.text+'」。'+s.direction,next.label+' · 關係的走向');
+    plan.rows.slice(0,6).forEach(row=>add(...row));
     if(comparison) {
       var m=comparison.model, a=m.analysis, x=focus(comparison.a),y=focus(comparison.b);
       add('你們如何感受到愛？',x&&y ? (x===y?'兩人都可能透過「'+x+'」感受到被在乎。可以各自舉一件讓自己有這種感受的小事。':
@@ -87,14 +79,14 @@ var RelationshipReport = (function () {
         '出生時間不足，這一節改看雙方行星互動。'+a.whatWorks.body[0],placement(comparison.a,'你')+'。'+placement(comparison.b,'對方'));
       add('彼此靠近的原因',a.attraction.body.join(' '),evidence(a.attraction));
       add('從哪裡開始容易誤會？',a.conflictPattern.body[0],evidence(a.conflictPattern));
-      var synthesis = cross(s,a);
+      var synthesis = plan.ctx.event==='stop' ? ['即使合盤顯示彼此有吸引力，也不會改變已表達的意願。請尊重對方的決定。',s.cards[3].label] : cross(s,a);
       add('合盤與牌面放在一起看',synthesis[0],synthesis[1]);
       add('接下來三個月',windows===null?'時序資料未能載入，本次不推算日期。':windows.length?
         windows.slice(0,3).map(function(p){return p.date+' 附近｜'+p.title+'。'+p.meaning;}).join('\n'):
         '這段期間沒有辨識出明顯的共同變化。維持現在的觀察節奏即可，不必刻意等一個日期。',
         '行運與雙方本命行星的交互作用 · 日期僅作觀察提示，不預測事件');
     }
-    add('下一步，先看一件小事',s.topic[2]+s.topic[3],s.topic[0]+' · 請以雙方明確表達的意願為準');
+    add(...plan.rows[6]);
     return list;
   }
   return {compare:compare,timing:timing,chapters:chapters};

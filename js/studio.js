@@ -6,7 +6,10 @@ var Studio = (function () {
     ['復合','適合重新聯絡嗎？','love','reunion','relationship','20',2],
     ['自我','重心該放在哪？','general','','three-issue','17']
   ];
-  var menu=['你們現在走到哪裡？','你想確認的事','對方的回應怎麼看？','為什麼會卡在這裡？','一個值得確認的盲點','如果照目前的方式相處','你們如何感受到愛？','彼此靠近的原因','從哪裡開始容易誤會？','合盤與牌面放在一起看','接下來三個月','下一步，先看一件小事'];
+  // startReading creates a fresh picked array before dealing a new draw.
+  // Associate the private draft only with that session, never a global last form.
+  const drafts=new WeakMap();
+  const menu=['先說結論','你在意的是什麼？','怎麼看懂對方的回應？','相處時哪裡容易卡住？','最容易誤判的地方','關係可能的走向','你們如何感受到愛？','彼此靠近的原因','從哪裡開始容易誤會？','合盤與牌面放在一起看','接下來三個月','現在可以怎麼做？'];
   function link(key,label,css) {
     return '<a class="'+(css||'')+'" href="#'+key+'">'+label+'</a>';
   }
@@ -20,18 +23,20 @@ var Studio = (function () {
       }).join('')+'</div><h3>自由探索</h3></section>';
   }
   function quick(i) { beginDraw(popular[i]); }
-  function beginDraw(t) {
+  function beginDraw(t,input={}) {
     hide();
     state.wizardStep=1;
     state.category=t[2]; state.subtopic=t[3]; state.target=''; state.readingMode='cards';
     state.question=t[6]!=null ? Insight.topics[t[6]][1] : t[1];
     state.spread=t[4]; state.previousReading=null; state.overallOpen=false;
+    if(input.question) state.question=input.question;
     go('reading','tarot'); startReading();
+    if(t[6]!=null) drafts.set(state.picked,{stage:t[6],input});
   }
   function start() {
     var stage=+document.getElementById('md-stage').value;
     var t=['關係',Insight.topics[stage][1],'love',['crush','marriage-longterm','reunion','crush'][stage],'relationship','06',stage];
-    beginDraw(t);
+    beginDraw(t,readInput());
   }
   function isRelationship() {
     return state.deck==='tarot' && state.category==='love' && state.spread==='relationship' && state.drawn.length===5 &&
@@ -40,26 +45,63 @@ var Studio = (function () {
   function stageForDraw() {
     var i=Insight.topics.findIndex(function(t){return t[1]===state.question;});
     if(i>=0) return i;
-    if(state.subtopic==='reunion'||/復合|分手|前任/.test(state.question)) return 2;
-    if(state.subtopic==='marriage-longterm'||/交往中|伴侶|夫妻/.test(state.question)) return 1;
-    if(/單戀|暗戀|告白/.test(state.question)) return 3;
+    if(state.subtopic==='reunion'||/復合|已分手|分開後|分手後|前任/.test(state.question)) return 2;
+    if(/單戀|暗戀/.test(state.question)) return 3;
+    if(/曖昧/.test(state.question)) return 0;
+    if(state.subtopic==='marriage-longterm'||/交往中|交往[了0-9一二三四五六七八九十]|伴侶|夫妻|男友|女友/.test(state.question)) return 1;
+    if(/告白/.test(state.question)) return 3;
     return 0;
   }
   function stagePicker(stage) {
-    return '<label>你們目前的關係<select id="md-stage">'+Insight.topics.map(function(t,i){return '<option value="'+i+'" '+(i===stage?'selected':'')+'>'+t[0]+'</option>';}).join('')+'</select></label>';
+    return '<label>你們目前的關係<select id="md-stage" onchange="Studio.hint()">'+Insight.topics.map(function(t,i){return '<option value="'+i+'" '+(i===stage?'selected':'')+'>'+t[0]+'</option>';}).join('')+'</select></label>';
+  }
+  function contextFields(stage,input={},editing=false) {
+    const options=Insight.focuses.map(([key,label])=>'<option value="'+key+'" '+(input.focus===key?'selected':'')+'>'+label+'</option>').join('');
+    return stagePicker(stage)+
+      '<label>你最想問什麼？（選填）<textarea id="md-question" rows="2" maxlength="300" placeholder="'+esc(Insight.topics[stage][1])+'" oninput="Studio.hint()">'+esc(input.question)+'</textarea></label>'+
+      '<details'+(editing?' open':'')+'><summary>補充最近的互動、指定解讀重點</summary>'+
+      '<label>最近發生了什麼？（選填）<textarea id="md-background" rows="3" maxlength="300" placeholder="例如，最近都是我先開口，上次邀約已讀不回。" oninput="Studio.hint()">'+esc(input.background)+'</textarea></label>'+
+      '<label>想深入了解<select id="md-focus" onchange="Studio.hint()"><option value="">依問題自動判斷</option>'+options+'</select></label>'+
+      '<p class="note">本機依關鍵詞判斷，請核對下方重點。背景原文只留在這次瀏覽。問題會顯示在 PDF，抽牌時的問題會留在本機紀錄。</p></details>'+
+      '<div id="md-hint" class="note" role="status">'+esc(describe(Insight.context(stage,input)))+'</div>';
+  }
+  function describe(ctx) {
+    return '本次重點　'+ctx.label+(ctx.fallback?'。未辨識出具體問題，先依關係情境解讀。':'');
+  }
+  function readInput() {
+    return {question:document.getElementById('md-question').value.trim(),background:document.getElementById('md-background').value.trim(),focus:document.getElementById('md-focus').value};
+  }
+  function hint() {
+    const field=document.getElementById('md-question');
+    if(!field) return;
+    const stage=+document.getElementById('md-stage').value;
+    field.placeholder=Insight.topics[stage][1];
+    document.getElementById('md-hint').textContent=describe(Insight.context(stage,readInput()));
   }
   function product() {
     return '<div class="cover">'+art()+'<small>RELATIONSHIP　 /　01</small><h2>我們之間，<br>算什麼關係？</h2><p>五張關係牌 × 雙人合盤<br>12 章個人報告與 PDF</p></div>'+
       '<h3>這份解讀能幫你看清什麼？</h3><p>相處時很投緣，為什麼一談到未來就沉默？把每個人的期待、實際互動和可能的誤會分開看，再找出下一次值得確認的事。</p>'+
-      '<div class="box">'+stagePicker(0)+'<button class="primary" onclick="Studio.start()">免費開始抽 5 張牌</button>'+link('sample','試閱完整報告　↗','more')+'<div class="note">完整版本預計 NT$199　·　體驗期間不收費</div></div>'+
+      '<div class="box">'+contextFields(0)+'<button class="primary" onclick="Studio.start()">免費開始抽 5 張牌</button>'+link('sample','試閱完整報告　↗','more')+'<div class="note">完整版本預計 NT$199　·　體驗期間不收費</div></div>'+
       '<h3>報告內容</h3><p>抽牌後就能讀 7 章。加上雙方出生資料，可再看第 7 至 11 章的合盤分析。出生時間不清楚也可以填寫。</p><ol>'+menu.map(function(m){return '<li>'+m+'</li>';}).join('')+'</ol>'+
       '<p class="note">免登入。本機規則解讀，出生資料只用於這次計算。原站的抽牌紀錄仍保存在瀏覽器內。內容供自我探索，無法驗證他人的想法。</p>';
   }
+  function recordForDraw() {
+    const draw=state.drawn;
+    if(!records.has(draw)) {
+      const draft=drafts.get(state.picked);
+      drafts.delete(state.picked);
+      const stage=draft ? draft.stage : stageForDraw();
+      const question=Insight.topics.some(t=>t[1]===state.question)?'':state.question||'';
+      const input=draft ? draft.input : {question,focus:!question ? ({crush:'feelings','marriage-longterm':'commitment','pace-pattern':'progress'}[state.subtopic]||'') : ''};
+      const rows=RelationshipReport.chapters(draw,stage,null,null,input);
+      records.set(draw,{draw,stage,input,rows});
+    }
+    return records.get(draw);
+  }
   function panel() {
-    var rec=records.get(state.drawn);
-    var s=Insight.story(state.drawn,rec ? rec.stage : stageForDraw());
-    return '<section class="mdx box"><small>'+s.topic[0]+'　／　關係摘要</small><h3>'+s.topic[1]+'</h3><p>'+esc(s.answer)+'</p><p>'+esc(s.cards[0].label+'和'+s.cards[1].label+'分別代表「'+s.cards[0].text+'」與「'+s.cards[1].text+'」。'+s.pair)+'</p><strong>下一次互動時</strong><p>'+s.topic[2]+'</p>'+
-      link('personal','閱讀我的報告與下載 PDF　→','primary')+'<div class="note">純塔羅 7 章 · 可選填雙人星盤擴充為 12 章</div></section>';
+    const rec=recordForDraw(), rows=rec.rows, ctx=Insight.context(rec.stage,rec.input);
+    return '<section class="mdx box"><small>'+esc(ctx.label)+'　／　關係摘要</small><h3>'+esc(ctx.question)+'</h3><p>'+esc(rows[0].body)+'</p><strong>'+esc(rows[2].title)+'</strong><p>'+esc(rows[2].body)+'</p><strong>'+esc(rows.at(-1).title)+'</strong><p>'+esc(rows.at(-1).body)+'</p>'+
+      link('personal','閱讀我的報告與下載 PDF　→','primary')+'<div class="note">純塔羅 7 章 · 可用原牌補充問題，或加入雙人星盤擴充為 12 章</div></section>';
   }
   function cards(draw) {
     return '<div class="five">'+draw.map(function(d,i){
@@ -76,10 +118,11 @@ var Studio = (function () {
     current=result;
     var s=result.stage, full=result.full, demo=result.demo;
     var rows=result.rows, draw=result.draw;
-    var h='<small>'+(demo?'完整試閱　／　虛構案例':full?'我的雙人報告':'我的塔羅報告')+'　·　'+rows.length+' 章</small><h2>'+Insight.topics[s][1]+'</h2>'+
-      '<p>'+(demo?'小禾和阿澄經常聊到深夜，卻很少談起彼此的關係。小禾想知道，現在適合把話說開嗎？':'以「'+Insight.topics[s][0]+'」為背景，從你抽到的五張牌開始。')+'</p>'+cards(draw);
+    const ctx=Insight.context(s,result.input);
+    var h='<small>'+(demo?'完整試閱　／　虛構案例':full?'我的雙人報告':'我的塔羅報告')+'　·　'+rows.length+' 章</small><h2>'+esc(ctx.question)+'</h2>'+
+      '<p>'+(demo?'小禾和阿澄經常聊到深夜，卻很少談起彼此的關係。小禾想知道，現在適合把話說開嗎？':esc(describe(ctx)))+'</p>'+cards(draw);
     if(demo) h+='<details><summary>這份範例如何產生？</summary><p>範例採用兩筆虛構出生資料，台北市 1994/04/18 09:15 及 1992/10/06 17:20，搭配固定五張牌。合盤與近期時序都由原站計算，沒有使用你的個人資料。</p></details>';
-    else h+='<div class="actions">'+link('birth',full?'重新輸入合盤資料':'加入雙人合盤　＋','sub')+'<button class="sub" onclick="Studio.change()">調整關係情境</button></div><div id="stage-edit"></div>';
+    else h+='<div class="actions">'+link('birth',full?'重新輸入合盤資料':'加入雙人合盤　＋','sub')+'<button class="sub" onclick="Studio.change()">調整問題與背景</button></div><div id="stage-edit"></div>';
     h+='<button class="primary" onclick="Studio.download(this)">下載 '+rows.length+' 章 PDF　↓</button><div role="status"></div>';
     if(full) h+='<p class="note">'+esc(full.model.reliability.excluded.length?full.model.reliability.note:'雙方均有提供出生時間。合盤分析依據行星交叉相位，個人愛情需求參考金星宮位。')+'</p>';
     h+='<div class="chapters">'+rows.map(function(r,i){
@@ -93,11 +136,15 @@ var Studio = (function () {
     if(old && isRelationship()) old.outerHTML=panel();
   }
   function change() {
-    document.getElementById('stage-edit').innerHTML=stagePicker(current.stage)+'<button class="sub" onclick="Studio.rebuild()">套用情境</button>';
+    const el=document.getElementById('stage-edit');
+    el.innerHTML='<div class="box">'+contextFields(current.stage,current.input,true)+'<button class="primary" onclick="Studio.rebuild()">用同一組牌重新解讀</button></div>';
+    document.getElementById('md-stage').focus();
   }
   function rebuild() {
-    current.stage=+document.getElementById('md-stage').value;
-    current.rows=RelationshipReport.chapters(current.draw,current.stage,current.full,current.windows);
+    const stage=+document.getElementById('md-stage').value, input=readInput();
+    const rows=RelationshipReport.chapters(current.draw,stage,current.full,current.windows,input);
+    current={...current,stage,input,rows};
+    records.set(current.draw,current);
     paint(current);
     refreshSummary();
   }
@@ -131,11 +178,11 @@ var Studio = (function () {
     await Promise.all([ensureAstronomyLoaded(),astrologyDataLoadPromise || ensureAstrologyDataLoaded()]);
     ensureAstrologyBodyKeys();
   }
-  async function full(draw,stage,people,demo,progress) {
+  async function full(draw,stage,people,demo,progress,input) {
     var comparison=RelationshipReport.compare(people);
     progress.textContent='合盤完成，正在本機計算未來三個月的行運…';
     var windows=await RelationshipReport.timing(comparison).catch(function(){return null;});
-    return {demo:demo,draw:draw,stage:stage,full:comparison,windows:windows,rows:RelationshipReport.chapters(draw,stage,comparison,windows)};
+    return {demo,draw,stage,input,full:comparison,windows,rows:RelationshipReport.chapters(draw,stage,comparison,windows,input)};
   }
   async function submit(event) {
     event.preventDefault();
@@ -144,7 +191,7 @@ var Studio = (function () {
     var stage=+document.getElementById('md-stage').value;
     f.querySelector('button').disabled=true;
     try {
-      var result=await full(state.drawn,stage,people,false,status);
+      var result=await full(state.drawn,stage,people,false,status,recordForDraw().input);
       if(token!==serial) return;
       records.set(result.draw,result); refreshSummary(); goTo('personal');
     } catch(err) {
@@ -165,16 +212,15 @@ var Studio = (function () {
           var draw=['cups-2','m9','m6','swords-8','m14'].map(function(id,i){
             return {card:TAROT.find(function(c){return c.id===id;}),reversed:false,pos:TAROT_SPREADS.relationship.positions[i]};
           });
-          sample=await full(draw,0,[{date:'1994-04-18',time:'09:15',city:0},{date:'1992-10-06',time:'17:20',city:0}],true,root.querySelector('[role=status]'));
+          sample=await full(draw,0,[{date:'1994-04-18',time:'09:15',city:0},{date:'1992-10-06',time:'17:20',city:0}],true,root.querySelector('[role=status]'),{background:'經常聊到深夜，很少見面'});
         }
         if(token===serial) paint(sample);
         return;
       }
       if(!isRelationship() || !allFlipped()) return content('<h3>請先完成關係牌陣</h3><p>個人報告只保留於這次瀏覽，重新整理後需要重新抽牌。</p>'+link('relationship','開始抽牌','primary'));
-      var d=state.drawn, s=stageForDraw();
-      if(!records.has(d)) records.set(d,{stage:s,draw:d,rows:RelationshipReport.chapters(d,s)});
-      if(key==='personal') return paint(records.get(d));
-      await ready(); if(token===serial) content(form(records.get(d).stage));
+      const rec=recordForDraw();
+      if(key==='personal') return paint(rec);
+      await ready(); if(token===serial) content(form(rec.stage));
     } catch(err) {
       console.error(err);
       content('<h3>報告資料載入失敗</h3><p>請確認網站檔案已載入，然後再試一次。原本的抽牌結果仍然保留。</p><button class="sub" onclick="Studio.route()">重新載入</button>');
@@ -192,5 +238,5 @@ var Studio = (function () {
     window.addEventListener('hashchange',route);
     window.addEventListener('DOMContentLoaded',route);
   }
-  return {home:home,quick:quick,start:start,hide:hide,isRelationship:isRelationship,panel:panel,submit:submit,change:change,rebuild:rebuild,route:route,download:download};
+  return {home:home,hint:hint,quick:quick,start:start,hide:hide,isRelationship:isRelationship,panel:panel,submit:submit,change:change,rebuild:rebuild,route:route,download:download};
 })();
