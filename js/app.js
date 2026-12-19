@@ -2379,8 +2379,9 @@ function renderHome() {
   var h = '';
   h += '<div style="padding:0 24px">';
 
+  if (typeof Studio !== 'undefined') h += Studio.home();
   // 新手先依需求選入口，不必先理解塔羅、雷諾曼或星盤的差別。
-  h += '<div style="text-align:center;margin:2px 0 16px"><h2 style="font:600 18px \'Noto Serif TC\',serif;color:#f0e9d8;margin:0">你現在最想獲得什麼？</h2><div style="font:400 11px \'Noto Sans TC\',sans-serif;color:rgba(240,233,216,.62);margin-top:5px">選一個最接近現在狀態的入口就好</div></div>';
+  if (typeof Studio === 'undefined') h += '<div style="text-align:center;margin:2px 0 16px"><h2 style="font:600 18px \'Noto Serif TC\',serif;color:#f0e9d8;margin:0">你現在最想獲得什麼？</h2><div style="font:400 11px \'Noto Sans TC\',sans-serif;color:rgba(240,233,216,.62);margin-top:5px">選一個最接近現在狀態的入口就好</div></div>';
   h += '<div style="display:flex;flex-direction:column;gap:10px">';
   /* 原本第一顆是「今天需要一點指引」，它只是捲到下方的今日一牌並翻開——
      使用者要的其實是「現在就抽一張」。今日一牌是系統指定的、被動的；
@@ -3399,9 +3400,17 @@ function renderReading() {
     h += '<div style="font:500 12px \'Noto Sans TC\',sans-serif;letter-spacing:.1em;color:rgba(240,233,216,.5);text-transform:uppercase;text-align:center">解讀摘要 Reading Summary</div>';
     var activeSubDef = state.subtopic ? plannedQuestionDefinition(state.category,state.subtopic) : null;
     var activeCardResult = activeSubDef ? cardSubtopicReading(state.category, state.subtopic, state.drawn) : null;
+    var newStory = typeof Studio !== 'undefined' && Studio.isRelationship();
+    var simple = newStory ? Studio.panel() :
+      (isTarot && typeof PlainReading !== 'undefined' && state.readingMode !== 'combined' ? PlainReading.panel() : '');
+    if (simple) {
+      h += simple;
+      h += '<details><summary style="color:#e7cb9c;padding:14px 0;cursor:pointer">查看原版牌義與進階分析</summary>';
+    }
     if (activeSubDef && activeCardResult && activeCardResult.available) {
       h += renderSubtopicResultPanel(activeSubDef, activeCardResult, '直接回答這個問題');
     }
+    if (typeof lovePaths !== 'undefined' && state.deck === 'tarot' && state.category === 'love' && state.subtopic === 'crush' && state.spread === 'relationship' && state.drawn.length === 5) h += lovePaths.panel();
     /* 上面的「直接回答」面板已經把結論、牌與牌的互相影響、下一步逐項列出來了。
        整副牌的走向是同一批內容的連續敘述版本——兩個都攤開會讓同一頁出現兩份
        幾乎一樣的長段落。有直接回答時預設收合，想讀完整敘述再展開。 */
@@ -3494,6 +3503,7 @@ function renderReading() {
         }
       }
     }
+    if (simple) h += '</details>';
     if (!isTarot && state.spread === 'grand') {
       h += grandPanel();
     }
