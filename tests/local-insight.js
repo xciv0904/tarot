@@ -59,11 +59,43 @@ assert(report[6].basis.includes('對方的金星'));
 console.log(total+' topic cases and '+storyCount+' relationship reports passed');
 `,c);
 vm.runInContext(`
+const actions=new Set(), obstacles=new Set(), situations=new Set();
 for(var i=0;i<78;i++)for(var rev of [true,false])for(var cat of ['career','general']){
   var cards=TAROT_SPREADS['three-issue'].positions.map(function(pos,n){return {card:TAROT[(i+n)%78],reversed:rev,pos:pos};});
-  var reading=PlainReading.build(cards,cat,'','three-issue','我該準備轉職嗎？');
+  var reading=PlainReading.build(cards,cat,'','three-issue',cat==='career'?'我該準備轉職嗎？':'重心該放在哪？');
   assert(!/undefined|NaN|交通成本/.test(JSON.stringify(reading)));
   assert.equal(reading.focus.length,3);
+  if(cat==='general') {
+    assert(reading.focus.every((row,index)=>row.text && row.label.includes(Insight.read(cards[index]).label)));
+    assert(reading.action && !/回看最近一週，你有沒有機會|如果你只做一件事|先做十五分鐘/.test(JSON.stringify(reading)));
+    actions.add(reading.action);
+    obstacles.add(reading.focus[1].text);
+    situations.add(reading.focus[0].text);
+  }
+}
+assert.equal(actions.size,156);
+assert.equal(obstacles.size,156);
+assert.equal(situations.size,156);
+assert.equal(new Set([...situations,...obstacles,...actions]).size,468);
+{
+  const hand=(ids,mask)=>ids.map((id,i)=>({
+    card:TAROT.find(t=>t.id===id),pos:TAROT_SPREADS['three-issue'].positions[i],reversed:!!(mask&(1<<i))
+  }));
+  const focus=(ids,mask)=>PlainReading.build(hand(ids,mask),'general','','three-issue','重心該放在哪？');
+  const ids=['cups-2','m7','pentacles-A'];
+  const summary=focus(ids,3);
+  assert.match(summary.focus[0].text,/互相配合.*訂票/);
+  assert.match(summary.focus[1].text,/來回切換.*群組/);
+  assert.match(summary.focus[2].text,/錢幣.*半小時/);
+  assert.match(summary.action,/今晚七點.*讀完第一章/);
+  assert(!summary.focus.some(row=>row.text.includes('？')));
+  assert.notEqual(focus(ids,7).action,summary.action);
+  assert.notEqual(focus(ids,1).lead,summary.lead);
+  assert.match(focus(ids,2).focus[0].text,/都願意配合/);
+  assert.match(focus(['m7','cups-2','pentacles-A'],0).focus[1].text,/誰先做/);
+  assert.match(focus(['m7','pentacles-A','cups-2'],0).action,/訂位/);
+  const work=PlainReading.build(hand(ids,3),'career','','three-issue','');
+  assert.match(work.action,/同事/);
 }
 console.log('312 three-card cases passed');
 `,c);
@@ -72,6 +104,23 @@ console.log('312 three-card cases passed');
 vm.runInContext(`
 {
   const spread=(ids,mask=0)=>ids.map((id,i)=>({card:TAROT.find(t=>t.id===id),reversed:!!(mask&(1<<i)),pos:TAROT_SPREADS.relationship.positions[i]}));
+  const moonHand=mask=>spread(['m13','m18','m6','swords-8','m14'],mask);
+  const reply=(stage,background)=>RelationshipReport.chapters(moonHand(),stage,null,null,{background})[2];
+  const third=reply(0,'');
+  assert.equal(third.basis,'死神正位 × 月亮正位');
+  assert.match(third.body,/有空再約.*週六下午可以嗎.*看不出對方想不想交往/);
+  assert(third.body.includes('死神正位') && third.body.includes('月亮正位'));
+  assert(!/回頭核對原話|想的事可能不同/.test(third.body));
+  assert.equal(RelationshipReport.chapters(moonHand(),0,model,[])[2].body,third.body);
+  assert.equal(new Set([0,1,2,3].map(stage=>reply(stage,'').body)).size,4);
+  for(const background of ['對方說不要再聯絡','已讀不回','已經約好週日見面了']) {
+    assert(!/有空再約|週六下午|回頭核對原話/.test(reply(0,background).body));
+  }
+  assert.match(reply(0,'對方說不要再聯絡').body,/停止聯絡/);
+  assert.match(reply(0,'已讀不回').body,/無須再傳/);
+  assert.match(reply(0,'他主動改約週日').body,/另找時間/);
+  assert(!RelationshipReport.chapters(moonHand(1),0)[2].body.includes('死神正位'));
+  assert(!RelationshipReport.chapters(moonHand(2),0)[2].body.includes('月亮正位'));
   const ids=['swords-9','pentacles-A','cups-Queen','pentacles-10','m9'];
   const draw=spread(ids,24);
   const report=(stage=0,input)=>RelationshipReport.chapters(draw,stage,null,null,input);
