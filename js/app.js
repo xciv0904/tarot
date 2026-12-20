@@ -3549,19 +3549,21 @@ function renderReading() {
       if (!questionTopic) h += '<div style="font:italic 10px \'EB Garamond\',serif;color:rgba(240,233,216,.62);margin-top:1px">' + esc(meaningEn) + '</div>';
       var positionText = cardPosText(d, isTarot);
       h += '<div style="font:400 14px var(--font-sans);color:var(--text);margin-top:10px;line-height:1.85">' + esc(positionText) + '</div>';
+      const careerTiming = isTarot && state.subtopic === 'career-timing';
       var fields = [
-        ['核心訊息', 'Core', cardCoreMeaning(d, isTarot)],
+        [careerTiming ? '為什麼這樣解讀？' : '核心訊息', careerTiming ? 'Why' : 'Core', cardCoreMeaning(d, isTarot)],
         ['可能的盲點', 'Blind Spot', cardBlindSpot(d, isTarot)],
         ['建議採取的行動', 'Action', cardAction(d, isTarot)],
       ];
       h += '<div style="margin-top:9px;display:flex;flex-direction:column;gap:7px">';
       fields.forEach(function (f) {
-        if (f[2] === positionText) return;
+        if (!f[2] || f[2] === positionText) return;
         h += '<div><span style="font:500 10px \'Noto Sans TC\',sans-serif;letter-spacing:.06em;color:#c9a96e">' + f[0] + ' <span style="font:italic 9px \'EB Garamond\',serif;color:rgba(201,169,110,.6)">' + f[1] + '</span></span>';
         h += '<div style="font:400 12px \'Noto Sans TC\',sans-serif;color:rgba(240,233,216,.85);margin-top:2px;line-height:1.7">' + esc(f[2]) + '</div></div>';
       });
       h += '</div>';
-      h += '<div style="margin-top:9px;padding:8px 12px;border-left:2px solid #c9a96e;background:rgba(201,169,110,.07)"><span style="font:500 10px \'Noto Sans TC\',sans-serif;color:#e6cd9a">一句提醒 </span><span style="font:italic 12px \'Noto Sans TC\',sans-serif;color:#f0e9d8">' + esc(cardReminder(d, isTarot)) + '</span></div>';
+      const reminder = cardReminder(d, isTarot);
+      if (reminder) h += '<div style="margin-top:9px;padding:8px 12px;border-left:2px solid #c9a96e;background:rgba(201,169,110,.07)"><span style="font:500 10px \'Noto Sans TC\',sans-serif;color:#e6cd9a">一句提醒 </span><span style="font:italic 12px \'Noto Sans TC\',sans-serif;color:#f0e9d8">' + esc(reminder) + '</span></div>';
       var libKey = isTarot ? c.id : ('l' + c.n);
       /* 原本是 <span onclick>，用鍵盤 Tab 走不到、螢幕閱讀器也不會念成可點擊元素；
          換成 <button> 之後同時取得焦點樣式、Enter/空白鍵操作與正確的語意角色。 */
@@ -3828,7 +3830,7 @@ var REMINDER_TEMPLATES = {
 };
 function cardCoreMeaning(d, isTarot) {
   var planned = questionProjection(d,state.category,state.subtopic);
-  if (planned) return polishSentence(planned.answer);
+  if (planned) return polishSentence(isTarot && state.subtopic === 'career-timing' ? planned.facets.core : planned.answer);
   var topic = !isTarot && state.category === 'love' ? lenormandQuestionTopic(state.subtopic) : '';
   if (topic) {
     var row = LENORMAND_QUESTION_MEANINGS[d.card.n];
@@ -3838,6 +3840,7 @@ function cardCoreMeaning(d, isTarot) {
   return polishSentence(meaningZh);
 }
 function cardBlindSpot(d, isTarot) {
+  if (isTarot && state.subtopic === 'career-timing') return '';
   var projection = questionProjection(d,state.category,state.subtopic);
   if (projection) return polishSentence('本題需要核對：' + projection.condition);
   var topic = !isTarot && state.category === 'love' ? lenormandQuestionTopic(state.subtopic) : '';
@@ -3858,6 +3861,7 @@ function cardAction(d, isTarot) {
   return polishSentence((ACTION_TEMPLATES[role] || ACTION_TEMPLATES.generic).replace('{kw}', kw));
 }
 function cardReminder(d, isTarot) {
+  if (isTarot && state.subtopic === 'career-timing') return '';
   if ((READING_QUESTION_PLANS[state.category] || {})[state.subtopic]) return '這是本題需要核對的方向，請以實際資訊與行動確認。';
   var topic = !isTarot && state.category === 'love' ? lenormandQuestionTopic(state.subtopic) : '';
   if (topic === 'appearance') return '這些是外在風格的象徵聯想，請以實際認識的人為準。';
@@ -5513,9 +5517,11 @@ function copyForAI() {
     lines.push(d.pos.zh + '（' + d.pos.en + '）：' + c.nameZh + ' ' + c.nameEn + (orient ? '，' + orient : ''));
     lines.push('　核心訊息：' + cardCoreMeaning(d, isTarot));
     lines.push('　目前狀態：' + cardPosText(d, isTarot));
-    lines.push('　可能的盲點：' + cardBlindSpot(d, isTarot));
+    const blindSpot = cardBlindSpot(d, isTarot);
+    if (blindSpot) lines.push('　可能的盲點：' + blindSpot);
     lines.push('　建議採取的行動：' + cardAction(d, isTarot));
-    lines.push('　一句提醒：' + cardReminder(d, isTarot));
+    const reminder = cardReminder(d, isTarot);
+    if (reminder) lines.push('　一句提醒：' + reminder);
   });
   lines.push('');
   if (!isTarot && state.drawn.length >= 2) {

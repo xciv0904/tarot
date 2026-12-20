@@ -272,10 +272,97 @@ function plannedQuestionDefinition(category,key) {
   return q?{key:q.id,zh:q.label,fields:['conclusion','action','caveat'],modes:['cards']}:null;
 }
 
+// Both the summary and the detailed reading use the same upright/reversed actions.
+const tarotPractice = (function () {
+  const lenses={
+    major:[
+      '嘗試一件即使失敗也能收回的小事|先算清楚衝動答應的代價','把現有技能用在一個具體成果上|核實口頭承諾能否做到',
+      '留點時間分辨直覺和焦慮|查清楚一直讓你不放心的細節','把時間留給能持續成長的計畫|替照顧別人的時間設上限',
+      '把誰能做決定寫清楚|找出已經不合用的舊規則','請做過這件事的人分享經驗|試著換一種沒有被規定的做法',
+      '依照自己真正重視的條件做選擇|說清楚不能妥協的地方','先集中完成一個目標|暫停同時進行的次要目標',
+      '在有壓力時放慢回應速度|把目標縮小到能恢復信心的程度','留一段不受打擾的時間想清楚方向|找一位信任的人討論卡住的地方',
+      '替突然出現的機會留出彈性|為可能延誤的安排準備備案','用同一套標準比較選項|找出責任與權利不對等的地方',
+      '從另一個人的立場重看問題|替沒有進展的等待設下期限','結束一件已經不再需要的事|找出捨不得放手的具體原因',
+      '替忙碌和休息安排能持續的比例|重新調整明顯失衡的分工','辨認即使有代價也很難拒絕的誘惑|減少一次讓自己失去選擇的依賴',
+      '檢查計畫裡最經不起變動的部分|處理一件一直被延後的問題','做一件能讓你重新期待明天的事|先恢復一個曾經有效的小習慣',
+      '把眼前的事實和最壞的猜測分開|重新確認一個曾經讓你困惑的消息','讓別人看見一個已完成的成果|調低一次對完美表現的要求',
+      '從上次的決定找出能帶走的經驗|停止用過去的失誤評斷現在的自己','替一段努力做個完整的收尾|把最後一件未完成的事列進行程'
+    ],
+    wands:[
+      '把靈感做成一個小樣本|先找出遲遲無法動手的原因','比較兩條路需要的時間|把最不確定的選項拆成一次試驗',
+      '找一位能補足自己能力的夥伴|核對外部進度能否如期配合','和重要的人確認共同成果|先穩定最常被打亂的日常安排',
+      '讓不同意見各自提出理由|把表面平靜下的分歧談清楚','整理一件獲得肯定的成果|用自己的標準檢查進展',
+      '說出一個你不願妥協的條件|放下一件不需要你獨自扛的責任','趁資訊齊全時完成下一步|替回覆或交付延遲預留時間',
+      '為最後一段努力留點體力|在精疲力盡前請人支援','清點超出負荷的責任|把一件工作交還合適的人',
+      '試做一件從未接觸的任務|把想法改寫成今天能完成的步驟','趁有動力先踏出第一步|做決定前先等一晚',
+      '主動說出你最有把握的長處|暫停拿自己和別人比較','提出一個大家都能理解的方向|決定之前先聽取其他人的顧慮'
+    ],
+    cups:[
+      '留意一件讓你真心期待的事|為累積的情緒留出空間','確認合作雙方都願意投入|重新分配單方面承擔的工作',
+      '向熟悉的夥伴尋求支持|減少一個讓你疲累的社交安排','重新評估曾忽略的選擇|替重新有興趣的事排出時間',
+      '承認失落也盤點剩下的資源|把經驗用在下一次嘗試','回顧一次曾經讓你安心的經驗|比較現在和過去有哪些條件已經不同',
+      '從很多想法中留下兩個可行的選項|替選定的方向排出第一步','離開一件長期消耗你的事|寫下遲遲不願離開的原因',
+      '定義什麼程度就已經足夠|檢查得到的成果是否真讓你滿足','和重要的人描繪期待的生活|確認彼此對未來的想像差在哪裡',
+      '允許自己提出還不成熟的想法|把情緒轉成具體的需求','把理想變成可以實踐的計畫|對照承諾與已經完成的事',
+      '聽懂自己的感受再回應別人|說清楚你能花多少時間陪對方談','先穩住情緒再處理分歧|找一個安全的方式釋放壓力'
+    ],
+    swords:[
+      '用一句話定義真正的問題|向當事人確認模糊的訊息','補齊兩難中缺失的資訊|替拖延已久的選擇設定期限',
+      '給失望一點消化的時間|從受挫的經驗找回可控制的部分','先補足休息再做決定|減少一件讓你無法休息的安排',
+      '想清楚贏了爭論會失去什麼|找一個雙方都能接受的收尾方式','為轉換環境安排過渡期|查明哪件舊事仍在拖住你',
+      '核實沒有被說清楚的條件|補上曾經省略的步驟或說明','分清實際限制和預想中的失敗|試一條曾被你排除的路',
+      '把最擔心的事寫成可查證的問題|把逐漸減少的不安和具體改變連起來','辨認何時該停止投入|從一次挫折中重新安排起點',
+      '向可靠來源查證消息|暫停轉述未確認的說法','抓住核心問題直接詢問|先確認細節再採取行動',
+      '把底線與理由講清楚|調整可能讓人防衛的措辭','根據清楚的證據做決定|檢查自己是否只聽見同意的聲音'
+    ],
+    pentacles:[
+      '把眼前的機會落實成具體安排|先估算開始之前需要的資源','排出兩件要事的先後順序|減少同時進行的任務',
+      '約好分工和驗收方式|處理合作中最常重做的環節','盤點目前必須保留的資源|放鬆一條過於嚴格的限制',
+      '主動說出自己需要的支援|找出能讓處境改善的現有資源','確認付出和回報是否平衡|在答應幫忙前說清楚自己能做到哪裡',
+      '替長期投入設定檢查日期|檢查投入的時間是否值得','專注練好一項可以反覆使用的技能|調整只有重複卻沒有進步的練習',
+      '保留屬於自己的時間和資源|檢查成果是否過度依賴外部條件','把長期穩定需要的條件寫下來|確認家庭期待和自己的選擇有何差距',
+      '從一個基礎任務開始累積經驗|替想學的技能安排固定練習','用固定節奏完成小目標|調整僵化的工作流程',
+      '把照顧自己的時間也排進日程|把一項過量的責任分出去','先確保已有成果能長期維持|別讓短期回報蓋過長期成本'
+    ]
+  };
+  return function (d) {
+    var c=d.card;
+    var index=c.arcana==='major'?+c.id.slice(1):RANKS.findIndex(function(r){return r.r===c.num;});
+    return lenses[c.suit||'major'][index].split('|')[d.reversed?1:0];
+  };
+})();
+
+// Explain the symbol separately from the example, so neither is a claim about the reader.
+function careerTimingProjection(d,f,type) {
+  const action=tarotPractice(d);
+  let answer=f.context===f.core
+    ? '你希望在「'+f.environment+'」工作嗎？'
+    : polishSentence(f.context);
+  let step=action+'。';
+  if(d.card.id==='pentacles-2' && d.reversed) {
+    f.context='如果工作常常拖到下班後，你還有多少時間能準備下一步？';
+    f.core='牌上的人同時拋接兩枚錢幣，象徵兼顧兩件事。逆位時，這個平衡可能已經被打亂了。';
+    answer='如果白天忙著趕進度，晚上還得回工作訊息，原本留給自己的準備時間就很容易被擠掉。';
+    step='翻開這週的行事曆，找一件可以延後或請人分擔的事，空出半小時整理工作成果。';
+  } else if(d.card.id==='m20' && d.reversed) {
+    f.context='一次沒被錄取，可能讓你低估了自己能勝任的工作。';
+    f.core='審判牌上的人聽見號角後起身，象徵回顧過去、重新出發。逆位時，反省可能變成自責。';
+    answer='假如你因為一次面試沒過，就認定「我能力不夠」，下次看到合適的職缺，可能連履歷都不敢投。';
+    step='挑一項你擔心自己做不到的職缺要求，回想有沒有做過類似的事。有的話，把這段經驗寫進履歷。';
+  } else if(d.card.id==='pentacles-Knight' && !d.reversed) {
+    f.context='把準備履歷拆成每週做得完的小事，比等到有空再一次寫完更容易開始。';
+    f.core='錢幣騎士的馬停在耕地前，騎士專注地看著手中的錢幣。正位強調耐心和持續累積。';
+    answer='不用等到有一整天空檔才開始。每週整理一項工作成果，幾週後就有幾個能在面試時分享的例子。';
+    step='今天先挑一個專案，寫下你解決了什麼問題、做了什麼，以及最後有什麼改變。';
+  }
+  return {answer,action:step,condition:action,facets:f,type};
+}
+
 function questionProjection(d,category,key) {
   var p=(READING_QUESTION_PLANS[category]||{})[key], f=questionCardFacets(d,category);
   if(!p||!f)return null;
   var type=p[0], answer='';
+  if(key==='career-timing' && f.tarot) return careerTimingProjection(d,f,type);
   if(category==='love' && !f.tarot && lenormandQuestionTopic(key)) {
     return {answer:lenormandCardQuestionText(d,lenormandQuestionTopic(key)),action:key==='partner-profile'?'對照實際認識的人的外在風格，不從外貌推斷人品。':LENORMAND_QUESTION_MEANINGS[d.card.n].observe,condition:f.gate,facets:f,type:type};
   }
@@ -328,6 +415,13 @@ function questionProjection(d,category,key) {
 
 function projectedQuestionCardText(d,category,key,role) {
   var x=questionProjection(d,category,key); if(!x)return '';
+  if(key==='career-timing' && x.facets.tarot) {
+    if(role==='obstacle') return x.facets.constraint
+      ? '什麼可能讓你停在原地？'+x.answer
+      : x.answer+'回想最近一次想採取行動時，什麼讓你猶豫了？';
+    if(role==='advice') return '下一步可以怎麼做？'+x.answer;
+    return x.answer;
+  }
   if(role==='obstacle')return '可能的阻力，需要核對：'+x.condition+'。與本題的關係是：'+x.answer;
   if(role==='advice')return '這個位置的建議：'+x.action;
   return x.answer;
@@ -341,6 +435,8 @@ function buildPlannedQuestionReading(category,key,drawn,roleFor) {
   var rows=drawn.map(function(d){return questionProjection(d,category,key);});
   if(rows.some(function(x){return !x;}))return null;
   var focus=drawn.findIndex(function(d){return roleFor(d.pos.zh)===plan[2];});
+  const careerTiming=key==='career-timing' && rows[0].facets.tarot;
+  if(careerTiming && focus<0) focus=drawn.findIndex(d=>roleFor(d.pos.zh)==='advice');
   if(focus<0)focus=drawn.length===9?4:Math.floor(drawn.length/2);
   if((plan[1]==='appearance'||plan[1]==='scene')&&!rows[focus].facets[plan[1]]){
     var usable=rows.findIndex(function(x){return !!x.facets[plan[1]];});
@@ -348,8 +444,11 @@ function buildPlannedQuestionReading(category,key,drawn,roleFor) {
   }
   var obstacle=drawn.findIndex(function(d){return roleFor(d.pos.zh)==='obstacle';});
   var out={available:true,schema:schema,primaryAnswer:rows[focus].answer,sections:{},cardRelationship:'',evidence:[],action:rows[focus].action,uncertainty:'這是牌面提供的條件與可確認方向，不是對人物、事件或結果的確定預測。',omitted:[]};
-  if(obstacle>=0 && obstacle!==focus)out.primaryAnswer+='先核對的限制是：'+rows[obstacle].condition+'。';
-  out.evidence=drawn.map(function(d,i){return '「'+d.card.nameZh+'」'+(rows[i].facets.tarot?(d.reversed?'逆位':'正位'):'')+'在'+d.pos.zh+'：'+rows[i].answer;});
+  if(!careerTiming && obstacle>=0 && obstacle!==focus)out.primaryAnswer+='先核對的限制是：'+rows[obstacle].condition+'。';
+  out.evidence=drawn.map(function(d,i){
+    const basis=careerTiming?polishSentence(rows[i].facets.core):rows[i].answer;
+    return '「'+d.card.nameZh+'」'+(rows[i].facets.tarot?(d.reversed?'逆位':'正位'):'')+'在'+d.pos.zh+'：'+basis;
+  });
   var main=plan[0];
   out.sections[main]={contentType:main,label:READING_CONTENT_LABELS[main],text:out.primaryAnswer,evidence:out.evidence};
   schema.sectionOrder.forEach(function(type){
@@ -375,7 +474,10 @@ function buildPlannedQuestionReading(category,key,drawn,roleFor) {
     out.sections[main].text=out.primaryAnswer;
   }
   var peer=obstacle>=0&&obstacle!==focus?obstacle:drawn.findIndex(function(_,i){return i!==focus;});
-  if(peer>=0)out.cardRelationship='「'+drawn[focus].card.nameZh+'」提供本題的主要方向：'+rows[focus].answer+'「'+drawn[peer].card.nameZh+'」補充需要核對的條件：'+rows[peer].condition+'。兩項條件要一起成立，不能只憑其中一張判斷結果。';
+  if(careerTiming && peer>=0) {
+    const label=i=>drawn[i].card.nameZh+(drawn[i].reversed?'逆位':'正位');
+    out.cardRelationship=label(peer)+'提醒你'+rows[peer].condition+'。'+label(focus)+'建議你'+rows[focus].condition+'。';
+  } else if(peer>=0)out.cardRelationship='「'+drawn[focus].card.nameZh+'」提供本題的主要方向：'+rows[focus].answer+'「'+drawn[peer].card.nameZh+'」補充需要核對的條件：'+rows[peer].condition+'。兩項條件要一起成立，不能只憑其中一張判斷結果。';
   if(category==='health')out.uncertainty=HEALTH_DISCLAIMER;
   if(category==='wealth')out.uncertainty=FINANCE_DISCLAIMER;
   return normalizePlannedReading(out);

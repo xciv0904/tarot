@@ -79,8 +79,35 @@ c.copyForAI();check(c.__copied().includes(comparison.primaryAnswer),'export bypa
 check(c.lenPairs(ab).every(pair=>/需要核對|要求一起確認/.test(pair.text)),'pairs bypass question planner');
 check(c.analyzeSpread(ab,true).length===0,'coarse score contradicts named question');
 check(!c.buildPlannedQuestionReading('career','industry-fit',[],c.posRole),'empty cards fabricate reading');
+// The transfer question used to repeat the same condition five times in one card.
+const careerSpread=c.__TS['three-issue'].positions;
+const jobCards=['pentacles-2','m20','pentacles-Knight'].map((id,i)=>({
+  card:c.__T.find(t=>t.id===id),reversed:i<2,pos:careerSpread[i],flipped:true
+}));
+Object.assign(c.state,{deck:'tarot',category:'career',subtopic:'career-timing',drawn:jobCards,
+  spread:'three-issue',phase:'result',readingMode:'cards',question:'我該準備轉職嗎？'});
+const detail=[...c.renderReading().matchAll(/<details name="reading-card-meaning"[^>]*>([\s\S]*?)<\/details>/g)].map(m=>m[1]);
+check(detail.length===3 && detail.every(html=>html.includes('為什麼這樣解讀')),'career cards need a rationale');
+check(/兩枚錢幣/.test(detail[0]) && /面試沒過/.test(detail[1]) && /反省可能變成自責/.test(detail[1]) && /每週整理/.test(detail[2]),'career example lost its card-specific meaning');
+const careerResult=c.cardSubtopicReading('career','career-timing',jobCards).typed;
+check(careerResult.action===c.cardAction(jobCards[2],true),'advice must come from the advice card');
+check(careerResult.evidence.every((line,i)=>line.includes(c.cardCoreMeaning(jobCards[i],true))),'advanced evidence needs to explain the card');
+c.copyForAI();
+const retired=/先確認原本的做法是否卡住|哪些經驗已得到驗證|這張牌特別要確認|可能的阻力，需要核對/;
+check(!retired.test(detail.join('')+c.overallReading()+c.__copied()),'repeated condition leaked into UI or copy');
+for(const card of c.__T) for(const pos of careerSpread) {
+  const texts=[false,true].map(reversed=>{
+    const d={card,pos,reversed};
+    const parts=[c.cardPosText(d,true),c.cardCoreMeaning(d,true),c.cardAction(d,true)];
+    check(parts.every(Boolean)&&new Set(parts).size===3&&!retired.test(parts.join('')),card.id+' repeated or missing career details');
+    return parts;
+  });
+  check(texts[0].every((value,i)=>value!==texts[1][i]),card.id+' career orientation ignored');
+}
 // Lazy-rich failure still has meaningful authored data.
 const rich=c.__T[0].rich;c.__T[0].rich=null;
+const fallback=c.questionProjection({card:c.__T[0],reversed:true},'career','career-timing');
+check(fallback.answer && fallback.facets.core && !fallback.answer.includes(fallback.facets.core),'missing rich data repeated career card meaning');
 check(!!c.questionProjection({card:c.__T[0],reversed:true},'study','exam-application').answer,'lazy data fallback blank');c.__T[0].rich=rich;
 if(failures.length){console.error(`Question planner FAILED (${failures.length})`);console.error(failures.slice(0,60).join('\n'));process.exit(1);}
 console.log(`Question planner passed: ${checks} checks, 36 questions, all 78 Tarot cards upright/reversed and 36 Lenormand cards.`);
