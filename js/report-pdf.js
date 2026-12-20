@@ -65,7 +65,7 @@ var ReportPDF = (function(){
       return out;
     }
     page();
-    const ctx=Insight.context(result.stage,result.input);
+    const ctx=result.context || Insight.context(result.stage,result.input);
     const question=ctx.question.replace(/\s+/g,' ').trim();
     const font=question.length>45?33:42;
     txt(ctx.label,84,167,24,'#855934');

@@ -142,6 +142,56 @@ vm.runInContext(`
       assert(!rows.some(row=>row.body.includes('可以簡短說一次')));
     }
   }
+  const update={question:'週日見面以前，我還要主動傳訊息嗎？',background:'他昨天已讀不回，今天早上回我了，還主動提議改成週日見面，我也答應了。'};
+  const eventOf=background=>Insight.context(0,{background}).event;
+  assert.equal(Insight.context(0,update).event,'confirmed');
+  assert.equal(Insight.context(0,{...update,event:'replied'}).event,'replied');
+  assert.equal(Insight.context(0,{...update,event:'none'}).event,'');
+  assert.equal(Insight.context(0,{background:'他說不要再聯絡，今天又回我了',event:'confirmed'}).event,'stop');
+  for(const [input,expected] of [
+    ['昨天已讀不回，今天他回我了','replied'],
+    ['他今天已經回覆了，昨天還已讀不回','replied'],
+    ['昨天他回我了，今天又已讀不回','silent'],
+    ['本來約好週日，今天他取消了','cancel'],
+    ['他取消了，後來主動改約週日','reschedule'],
+    ['他昨天已讀不回，已經約好週日見面了','confirmed'],
+    ['分手半年，最近他約我吃飯，我要去嗎？','invited'],
+    ['他沒有已讀不回',''],['他沒有說不要再聯絡',''],['我們還沒約好',''],
+    ['如果他回我了，我要不要再約他？',''],['他沒有回我','silent']
+  ]) assert.equal(eventOf(input),expected,input);
+  for(const version of [report(0,update),RelationshipReport.chapters(draw,0,model,null,update)]) {
+    assert.match(version[0].body,/自然傳訊息/);
+    assert.match(version.at(-1).body,/時間地點/);
+    assert.doesNotMatch(JSON.stringify(version),/暫停追問|這次沒有回音|若日後對方自行回覆/);
+  }
+  assert.match(report(2,{question:'分手半年，最近他約我吃飯，我要去嗎？'})[0].body,/不代表答應復合/);
+  const jobIds=['pentacles-2','m20','pentacles-Knight'];
+  const cases=[
+    ['不想轉職，我要跟主管談升遷','內部升遷',/主管/],
+    ['我該準備轉職嗎？','轉職準備',/職缺/],
+    ['我該離職嗎？','離職評估',/支出/],
+    ['求職時怎麼投履歷？','求職投遞',/必要條件/],
+    ['轉職後，下一場面試怎麼準備？','面試準備',/面試|練習/]
+  ];
+  for(const name of ['three-issue','timeline','three-time']) {
+    const hand=TAROT_SPREADS[name].positions.map((pos,i)=>({card:TAROT.find(t=>t.id===jobIds[i]),pos,reversed:i<2}));
+    const bodies=cases.map(([question,label,match])=>{
+      const goal=careerGoal(question);
+      assert.equal(goal.label,label);
+      const summary=PlainReading.build(hand,'career','career-timing',name,question);
+      const details=hand.map(d=>questionProjection(d,'career','career-timing',goal));
+      assert.match(JSON.stringify(summary),match);
+      if(label==='內部升遷') {
+        assert.doesNotMatch(JSON.stringify(summary)+details.map(x=>x.answer+x.action).join(''),/面試|履歷|錄取|換工作/);
+        assert.match(details[1].answer,/主管/);
+      }
+      return summary.lead+summary.action;
+    });
+    assert.equal(new Set(bodies).size,5);
+  }
+  assert.equal(careerGoal('我不打算換工作'),null);
+  assert.equal(careerGoal('',['升遷或責任會怎麼變化']).label,'內部升遷');
+  console.log('Relationship events and five career goals on three spreads passed');
   const privateText='私密背景只留記憶體';
   const full=RelationshipReport.chapters(draw,2,model,null,{background:privateText+'已讀不回',question:'我該主動嗎'});
   assert.equal(full.length,12);
@@ -150,3 +200,57 @@ vm.runInContext(`
   console.log(comparisons+' role swaps, '+pairs.size+' distinct pair readings, '+checks.size+' blind spots, 2496 orientation cases, 10 intents and 11 situations passed');
 }
 `,c);
+
+// Exercise the same opt-in, quota failure, reload and deletion paths as the UI.
+async function checkReportStorage() {
+  const assert=c.assert, article=element(), values=new Map();
+  c.document.createElement=()=>({...element(),showModal(){this.open=true;},querySelector(){return article;}});
+  c.history={replaceState(_,title,url){c.location.hash=url;}};
+  let blocked=true;
+  c.localStorage={
+    getItem:key=>values.get(key)||null,
+    setItem(key,value){if(blocked) throw Error('Storage unavailable');values.set(key,value);},
+    removeItem:key=>values.delete(key)
+  };
+  vm.runInContext(read('js/studio.js'),c);
+  vm.runInContext(`
+    Object.assign(state,{category:'love',deck:'tarot',subtopic:'crush',spread:'relationship',
+      question:'<em>我該主動嗎？</em>',drawn:TAROT_SPREADS.relationship.positions.map((pos,i)=>({
+        card:TAROT[i],reversed:i%2===1,flipped:true,pos
+      }))});
+  `,c);
+  c.location.hash='#personal';
+  await c.Studio.route();
+  assert.match(article.innerHTML,/保存到我的報告/);
+  assert.equal(values.size,0);
+  const btn={nextElementSibling:{}};
+  c.Studio.save(btn);
+  assert.match(btn.nextElementSibling.textContent,/無法保存/);
+  assert.equal(values.size,0);
+  blocked=false;
+  c.Studio.save(btn);
+  c.Studio.save(btn);
+  const key='tl_relationship_reports_v1';
+  const [saved,...rest]=JSON.parse(values.get(key));
+  assert.equal(rest.length,0);
+  assert.deepEqual(saved.cards.map(d=>d.reversed),[false,true,false,true,false]);
+  assert.equal(saved.rows.length,7);
+  assert.equal(saved.input,undefined);
+  assert.equal(c.location.hash,'#report-'+saved.id);
+  c.state.drawn=[];
+  await c.Studio.route();
+  assert(article.innerHTML.includes(saved.rows[0].body));
+  assert(!article.innerHTML.includes('<em>'));
+  assert.match(article.innerHTML,/下載 7 章/);
+  c.Studio.removeSaved(saved.id);
+  assert.equal(values.get(key),'[]');
+  await c.Studio.route();
+  assert.match(article.innerHTML,/找不到該報告/);
+  values.set(key,JSON.stringify([{...saved,cards:[{}]}]));
+  await c.Studio.route();
+  assert.match(article.innerHTML,/資料不完整/);
+  c.Studio.clearSaved();
+  assert.equal(values.size,0);
+  console.log('Report storage opt-in, errors, restored content and deletion passed');
+}
+checkReportStorage().catch(err=>{console.error(err);process.exitCode=1;});

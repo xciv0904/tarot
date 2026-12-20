@@ -332,37 +332,116 @@ const tarotPractice = (function () {
   };
 })();
 
-// Explain the symbol separately from the example, so neither is a claim about the reader.
-function careerTimingProjection(d,f,type) {
+// Keep the user's goal separate from the card's meaning. A more specific
+// request in the final clause wins over earlier background.
+const CAREER_GOALS = {
+  promotion:{
+    label:'內部升遷',lead:'跟主管談升遷時，先說明你已經承擔了哪些新責任，再問升一級還需要做到什麼。',
+    step:'可以問主管「以我最近負責的專案來看，升到下一級還缺哪一項成果？」',
+    doubt:'有沒有哪項成果，你覺得只是分內的事，主管卻未必知道是你完成的？',
+    example:'如果你曾替團隊解決反覆出現的問題，卻只說「我有幫忙」，主管可能很難判斷你已經能獨立負責到什麼程度。',
+    review:'把「我有幫忙」換成你做過的決定、承擔的責任和帶來的改變。',
+    pace:'用持續交付的成果，讓主管看見你能長期承擔新職責。',
+    practice:'選一個你獨立完成的專案，說明原本的困難、你的決定和團隊因此省下的時間。'
+  },
+  exit:{
+    label:'離職評估',lead:'先找出讓你想離職的原因，再算清楚離開後能負擔多久的必要支出。',
+    step:'列出每月必要支出、可用存款和交接日期，再選一個重新評估的日子。',
+    doubt:'過去投入的時間，會不會讓你很難重新評估這份工作？',
+    example:'如果你只因為「都做了這麼久」而留下，容易忽略同樣的問題是否還會持續半年。',
+    review:'寫下讓你願意留下的一項具體改變，再確認誰能決定、何時能做到。',
+    pace:'把交接和生活費排進離職計畫，讓自己有時間選下一步。',
+    practice:'試算收入中斷一個月時的開支，再列出離開前仍需交接的工作。'
+  },
+  interview:{
+    label:'面試準備',lead:'先挑一項職缺最重視的能力，練習用一段親身經歷說明。錄取結果要等公司通知。',
+    step:'用一分鐘練習說明你遇到什麼難題、做了什麼、結果如何。',
+    doubt:'上次有一題答得不順，會不會讓你忽略自己答得好的地方？',
+    example:'若把一次答不出來當成能力不足，下次面試時，你可能急著解釋弱點，忘了舉出做過的成果。',
+    review:'挑一題最怕被問到的問題，寫下你做過的例子，請朋友追問一個細節。',
+    pace:'分幾次練習，比一次背完所有答案更容易說得自然。',
+    practice:'錄下一次模擬面試，重聽時注意能不能聽出你本人做了哪些決定。'
+  },
+  search:{
+    label:'求職投遞',lead:'先挑一個想投的職缺，對照必要條件，找出你能用經驗證明的能力。',
+    step:'把履歷最前面的一項經歷改寫成符合該職缺的具體成果。',
+    doubt:'擔心不符合每個條件，會不會讓你錯過可以嘗試的職缺？',
+    example:'如果你把「加分條件」也當成硬性門檻，可能在雇主看到履歷前就先淘汰了自己。',
+    review:'將一個職缺的必要條件和加分條件分開，逐項標出已有經驗。',
+    pace:'固定記錄投遞與回覆，才能看出哪些履歷寫法有幫助。',
+    practice:'用同一份表記下職缺、投遞日期和履歷版本，下週再比較回覆。'
+  },
+  change:{
+    label:'轉職準備',lead:'可以先探索職缺，不必現在就決定離職。先確認下一份工作能否改善你目前最想離開的原因。',
+    step:'寫下最想換工作的原因。假如是工時，下次面試就問團隊上週有幾天準時下班。',
+    doubt:'一次沒被錄取，可能讓你低估了自己能勝任的工作。',
+    example:'假如你因為一次面試沒過，就認定「我能力不夠」，下次看到合適的職缺，可能連履歷都不敢投。',
+    review:'挑一項你擔心自己做不到的職缺要求，回想有沒有做過類似的事。有的話，把這段經驗寫進履歷。',
+    pace:'把準備履歷拆成每週做得完的小事，比等到有空再一次寫完更容易開始。',
+    practice:'不用等到有一整天空檔才開始。每週整理一項工作成果，幾週後就有幾個能在面試時分享的例子。'
+  }
+};
+function careerGoal(question='',focus=[]) {
+  for(const clause of (question||'').split(/[，。！？、；,\n]|而是|只想|其實想/).reverse()){
+    const text=clause.replace(/(?:沒有|不想|不打算|沒打算|不是要|不是想|不是|不考慮|無意|不會)(?:再|要)?(?:轉職|換工作|離職|辭職|跳槽|升遷|升職|面試|求職)/g,'');
+    if(/升遷|升職|晉升|升等|升主管|內部提拔|爭取加薪/.test(text))return CAREER_GOALS.promotion;
+    if(/面試|面談結果|複試|口試/.test(text))return CAREER_GOALS.interview;
+    if(/轉職|換工作|跳槽|換跑道|轉行/.test(text))return CAREER_GOALS.change;
+    if(/離職|辭職|裸辭|提離|辭呈/.test(text))return CAREER_GOALS.exit;
+    if(/求職|應徵|投.{0,4}履歷|找.{0,2}工作|投遞/.test(text))return CAREER_GOALS.search;
+  }
+  if(focus.some(label=>/升遷/.test(label)))return CAREER_GOALS.promotion;
+  if(focus.some(label=>/轉職|留下與離開/.test(label)))return CAREER_GOALS.change;
+  return null;
+}
+
+function careerTimingProjection(d,f,type,goal) {
   const action=tarotPractice(d);
   let answer=f.context===f.core
     ? '你希望在「'+f.environment+'」工作嗎？'
     : polishSentence(f.context);
   let step=action+'。';
+  if(goal && !d.reversed) {
+    const general={m0:'遇到沒試過的任務，可以從低風險的小嘗試開始。',m5:'先了解組織的正式流程，找有經驗的人問清楚評估標準。','wands-6':'哪些工作獲得過肯定？想想別人當時具體稱讚了什麼。'};
+    if(general[d.card.id]) answer=f.context=general[d.card.id];
+  }
   if(d.card.id==='pentacles-2' && d.reversed) {
-    f.context='如果工作常常拖到下班後，你還有多少時間能準備下一步？';
     f.core='牌上的人同時拋接兩枚錢幣，象徵兼顧兩件事。逆位時，這個平衡可能已經被打亂了。';
+    f.context='如果工作常常拖到下班後，你還有多少時間能準備下一步？';
     answer='如果白天忙著趕進度，晚上還得回工作訊息，原本留給自己的準備時間就很容易被擠掉。';
     step='翻開這週的行事曆，找一件可以延後或請人分擔的事，空出半小時整理工作成果。';
+    if(goal===CAREER_GOALS.promotion){
+      f.context='同時扛了幾項工作，哪些已經超出原本的職責？';
+      answer='如果你同時接手排程和帶新人，主管可能只看到你很忙，還不知道哪些決定是你獨立做的。';
+      step='列出最近新增的兩項責任，圈出最能代表下一級職務的一項。';
+    }
   } else if(d.card.id==='m20' && d.reversed) {
-    f.context='一次沒被錄取，可能讓你低估了自己能勝任的工作。';
     f.core='審判牌上的人聽見號角後起身，象徵回顧過去、重新出發。逆位時，反省可能變成自責。';
-    answer='假如你因為一次面試沒過，就認定「我能力不夠」，下次看到合適的職缺，可能連履歷都不敢投。';
-    step='挑一項你擔心自己做不到的職缺要求，回想有沒有做過類似的事。有的話，把這段經驗寫進履歷。';
+    if(goal) {
+      f.context=goal.doubt;
+      answer=goal.example;
+      step=goal.review;
+    }
   } else if(d.card.id==='pentacles-Knight' && !d.reversed) {
-    f.context='把準備履歷拆成每週做得完的小事，比等到有空再一次寫完更容易開始。';
     f.core='錢幣騎士的馬停在耕地前，騎士專注地看著手中的錢幣。正位強調耐心和持續累積。';
-    answer='不用等到有一整天空檔才開始。每週整理一項工作成果，幾週後就有幾個能在面試時分享的例子。';
-    step='今天先挑一個專案，寫下你解決了什麼問題、做了什麼，以及最後有什麼改變。';
+    if(goal) {
+      f.context=goal.pace;
+      answer=goal.practice;
+      step=goal===CAREER_GOALS.change?'今天先挑一個專案，寫下你解決了什麼問題、做了什麼，以及最後有什麼改變。':goal.step;
+    }
+  } else if(goal && d.card.id==='swords-8' && !d.reversed) {
+    f.context=goal.doubt;
+    answer='把你確定存在的限制，和你擔心自己做不到的事分開。';
+    step=goal.review;
   }
   return {answer,action:step,condition:action,facets:f,type};
 }
 
-function questionProjection(d,category,key) {
+function questionProjection(d,category,key,goal) {
   var p=(READING_QUESTION_PLANS[category]||{})[key], f=questionCardFacets(d,category);
   if(!p||!f)return null;
   var type=p[0], answer='';
-  if(key==='career-timing' && f.tarot) return careerTimingProjection(d,f,type);
+  if(key==='career-timing' && f.tarot) return careerTimingProjection(d,f,type,goal);
   if(category==='love' && !f.tarot && lenormandQuestionTopic(key)) {
     return {answer:lenormandCardQuestionText(d,lenormandQuestionTopic(key)),action:key==='partner-profile'?'對照實際認識的人的外在風格，不從外貌推斷人品。':LENORMAND_QUESTION_MEANINGS[d.card.n].observe,condition:f.gate,facets:f,type:type};
   }
@@ -413,8 +492,8 @@ function questionProjection(d,category,key) {
   return {answer:answer,action:action,condition:condition,facets:f,type:type};
 }
 
-function projectedQuestionCardText(d,category,key,role) {
-  var x=questionProjection(d,category,key); if(!x)return '';
+function projectedQuestionCardText(d,category,key,role,goal) {
+  var x=questionProjection(d,category,key,goal); if(!x)return '';
   if(key==='career-timing' && x.facets.tarot) {
     if(role==='obstacle') return x.facets.constraint
       ? '什麼可能讓你停在原地？'+x.answer
@@ -427,12 +506,12 @@ function projectedQuestionCardText(d,category,key,role) {
   return x.answer;
 }
 
-function buildPlannedQuestionReading(category,key,drawn,roleFor) {
+function buildPlannedQuestionReading(category,key,drawn,roleFor,goal) {
   var schema=(READING_QUESTION_SCHEMAS[category]||{})[key], plan=(READING_QUESTION_PLANS[category]||{})[key];
   if(!schema||!plan||!drawn.length)return null;
   var special=category==='love'&&typeof drawn[0].card.arcana==='undefined'&&lenormandQuestionTopic(key);
   if(special)return buildLenormandQuestionReading(schema,drawn,lenormandQuestionTopic(key));
-  var rows=drawn.map(function(d){return questionProjection(d,category,key);});
+  var rows=drawn.map(function(d){return questionProjection(d,category,key,goal);});
   if(rows.some(function(x){return !x;}))return null;
   var focus=drawn.findIndex(function(d){return roleFor(d.pos.zh)===plan[2];});
   const careerTiming=key==='career-timing' && rows[0].facets.tarot;
@@ -444,6 +523,10 @@ function buildPlannedQuestionReading(category,key,drawn,roleFor) {
   }
   var obstacle=drawn.findIndex(function(d){return roleFor(d.pos.zh)==='obstacle';});
   var out={available:true,schema:schema,primaryAnswer:rows[focus].answer,sections:{},cardRelationship:'',evidence:[],action:rows[focus].action,uncertainty:'這是牌面提供的條件與可確認方向，不是對人物、事件或結果的確定預測。',omitted:[]};
+  if(careerTiming && goal) {
+    out.primaryAnswer=goal.lead+out.primaryAnswer;
+    if(out.action===rows[focus].condition+'。') out.action+=goal.step;
+  }
   if(!careerTiming && obstacle>=0 && obstacle!==focus)out.primaryAnswer+='先核對的限制是：'+rows[obstacle].condition+'。';
   out.evidence=drawn.map(function(d,i){
     const basis=careerTiming?polishSentence(rows[i].facets.core):rows[i].answer;

@@ -2146,7 +2146,7 @@ function renderClearDataBlock() {
   }
   var h = '<div role="alert" style="border:1px solid #d99b5f;border-radius:12px;padding:13px 15px;background:rgba(217,155,95,.08);text-align:left">';
   h += '<div style="font:500 12px \'Noto Sans TC\',sans-serif;color:#f0e9d8">這個動作無法復原</div>';
-  h += '<div style="font:400 11px \'Noto Sans TC\',sans-serif;color:rgba(240,233,216,.78);margin-top:6px;line-height:1.8">會刪除抽牌歷史、學習進度、22 天計畫、已儲存的星盤出生資料與配對對象。建議先「匯出備份」再清除。</div>';
+  h += '<div style="font:400 11px \'Noto Sans TC\',sans-serif;color:rgba(240,233,216,.78);margin-top:6px;line-height:1.8">會刪除抽牌歷史、我的報告、學習進度、22 天計畫、已儲存的星盤出生資料與配對對象。請先下載報告 PDF，並匯出其他資料。</div>';
   h += '<div style="display:flex;gap:9px;margin-top:11px;flex-wrap:wrap">';
   h += '<button type="button" onclick="clearAllData()" style="flex:1 1 auto;min-height:44px;background:rgba(217,155,95,.18);border:1px solid #d99b5f;color:#f0e9d8;font:500 12px \'Noto Sans TC\',sans-serif;border-radius:10px;cursor:pointer">確定清除全部紀錄</button>';
   h += '<button type="button" onclick="askClearAllData()" style="flex:0 0 auto;min-height:44px;background:none;border:1px solid rgba(201,169,110,.35);color:rgba(240,233,216,.75);font:400 12px \'Noto Sans TC\',sans-serif;border-radius:10px;padding:0 18px;cursor:pointer">取消</button>';
@@ -2207,8 +2207,13 @@ function importAllData(input) {
 function clearAllData() {
   state.clearDataArmed = false;
   try {
+    if(typeof Studio!=='undefined') Studio.clearSaved();
     APP_STORAGE_KEYS.forEach(function (k) { localStorage.removeItem(k); });
-  } catch (e) {}
+  } catch (e) {
+    state.dataNotice='無法完全清除，請檢查瀏覽器的網站資料設定。';
+    render();
+    return;
+  }
   state.history = [];
   learnData = {};
   studyData = { start: null, done: {} };
@@ -2240,7 +2245,7 @@ function renderAbout() {
        匯出／匯入放在清除按鈕的正上方——要刪之前先看到怎麼備份。 */
     h += '<div style="margin-top:16px;border-top:1px solid rgba(201,169,110,.15);padding-top:14px">';
     h += '<div style="font:500 12px \'Noto Sans TC\',sans-serif;color:#c9a96e">你的資料</div>';
-    h += '<div style="font:400 11px \'Noto Sans TC\',sans-serif;color:rgba(240,233,216,.62);margin-top:5px;line-height:1.8">全部只存在這台裝置的瀏覽器裡。清除瀏覽器資料、換裝置或換瀏覽器都會消失，本站沒有伺服器可以幫你找回來。</div>';
+    h += '<div style="font:400 11px \'Noto Sans TC\',sans-serif;color:rgba(240,233,216,.62);margin-top:5px;line-height:1.8">全部只存在這台裝置的瀏覽器裡。清除瀏覽器資料、換裝置或換瀏覽器都會消失，本站沒有伺服器可以幫你找回來。我的報告不含在一般備份中，請另行下載 PDF。</div>';
     if (state.dataNotice) {
       h += '<div role="status" style="margin-top:9px;font:400 11px \'Noto Sans TC\',sans-serif;color:#e6cd9a;border-left:2px solid #c9a96e;padding-left:9px;line-height:1.8">' + esc(state.dataNotice) + '</div>';
     }
@@ -3118,6 +3123,8 @@ function renderWizard(spreads, isTarot) {
     if (state.target) h += row('對象', esc(state.target));
     var chosenQuestion = plannedQuestionDefinition(state.category, state.subtopic);
     h += row('問題', state.question ? esc(state.question) : chosenQuestion ? esc(chosenQuestion.zh) : '<span style="color:rgba(240,233,216,.62)">（未填寫，將以通用方式解讀）</span>');
+    const goal=activeCareerGoal();
+    if(goal) h += row('解讀重點',goal.label);
     h += '</div>';
     h += wizBtns(true, true, '開始抽牌 →', 'startReading()');
   }
@@ -3743,8 +3750,13 @@ var POS_TEMPLATES = {
 };
 
 /* combine card meaning + position modifier + topic context into one sentence */
+function activeCareerGoal() {
+  if(state.deck==='tarot' && state.category==='career' && (!state.subtopic || state.subtopic==='career-timing')) {
+    return careerGoal(state.question,state.wizFocusSel.career);
+  }
+}
 function cardPosText(d, isTarot) {
-  var plannedText = projectedQuestionCardText(d,state.category,state.subtopic,posRole(d.pos.zh));
+  var plannedText = projectedQuestionCardText(d,state.category,state.subtopic,posRole(d.pos.zh),activeCareerGoal());
   if (plannedText) return polishSentence(plannedText);
   var questionTopic = !isTarot && state.category === 'love' ? lenormandQuestionTopic(state.subtopic) : '';
   if (questionTopic) return polishSentence(lenormandCardQuestionText(d,questionTopic));
@@ -3829,7 +3841,7 @@ var REMINDER_TEMPLATES = {
   generic: '把牌義對照目前發生的事，只保留能驗證的部分。',
 };
 function cardCoreMeaning(d, isTarot) {
-  var planned = questionProjection(d,state.category,state.subtopic);
+  var planned = questionProjection(d,state.category,state.subtopic,activeCareerGoal());
   if (planned) return polishSentence(isTarot && state.subtopic === 'career-timing' ? planned.facets.core : planned.answer);
   var topic = !isTarot && state.category === 'love' ? lenormandQuestionTopic(state.subtopic) : '';
   if (topic) {
@@ -3841,7 +3853,7 @@ function cardCoreMeaning(d, isTarot) {
 }
 function cardBlindSpot(d, isTarot) {
   if (isTarot && state.subtopic === 'career-timing') return '';
-  var projection = questionProjection(d,state.category,state.subtopic);
+  var projection = questionProjection(d,state.category,state.subtopic,activeCareerGoal());
   if (projection) return polishSentence('本題需要核對：' + projection.condition);
   var topic = !isTarot && state.category === 'love' ? lenormandQuestionTopic(state.subtopic) : '';
   if (topic === 'appearance') return '外在風格的象徵聯想不等於實際長相，也不能代表對方的人品。';
@@ -3851,7 +3863,7 @@ function cardBlindSpot(d, isTarot) {
   return polishSentence((BLIND_SPOT_TEMPLATES[role] || BLIND_SPOT_TEMPLATES.generic).replace('{kw}', kw));
 }
 function cardAction(d, isTarot) {
-  var projection = questionProjection(d,state.category,state.subtopic);
+  var projection = questionProjection(d,state.category,state.subtopic,activeCareerGoal());
   if (projection) return polishSentence(projection.action);
   var questionTopic = !isTarot && state.category === 'love' ? lenormandQuestionTopic(state.subtopic) : '';
   if (questionTopic === 'quality') return polishSentence(LENORMAND_QUESTION_MEANINGS[d.card.n].observe);
@@ -4643,7 +4655,7 @@ function buildCardRelationship(drawnCards, isTarot) {
 }
 
 function buildTypedQuestionReading(catKey, subtopicKey, drawnCards, legacy) {
-  var planned = buildPlannedQuestionReading(catKey,subtopicKey,drawnCards,posRole);
+  var planned = buildPlannedQuestionReading(catKey,subtopicKey,drawnCards,posRole,activeCareerGoal());
   if (planned) return planned;
   var schema = readingSchemaFor(catKey, subtopicKey);
   var out = { available:false, schema:schema || null, primaryAnswer:'', sections:{}, cardRelationship:'', evidence:[], action:'', uncertainty:'', omitted:[] };
@@ -4983,7 +4995,7 @@ function overallReading() {
   var isTarot = state.deck === 'tarot';
   var drawn = state.drawn;
   if (!drawn.length) return '';
-  var planned = buildPlannedQuestionReading(state.category,state.subtopic,drawn,posRole);
+  var planned = buildPlannedQuestionReading(state.category,state.subtopic,drawn,posRole,activeCareerGoal());
   if (planned) return polishSentence(planned.primaryAnswer + (planned.action ? '下一步：' + planned.action : ''));
   var questionTopic = !isTarot && state.category === 'love' ? lenormandQuestionTopic(state.subtopic) : '';
   if (questionTopic) {

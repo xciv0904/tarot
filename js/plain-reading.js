@@ -6,7 +6,6 @@ var PlainReading=(function(){
     crush:'好感和禮貌有時很像。先看對方會不會主動延續互動。',
     reunion:'想念對方可以是真的，但能不能重新開始，還要看上次分開的原因有沒有改變。',
     'marriage-longterm':'談長期承諾之前，先談談一週裡誰需要獨處、誰負責哪些事。',
-    'career-timing':'可以先準備下一步。等工作內容、待遇和交接都談清楚，再決定何時轉換。',
     'work-style-fit':'想像一個沒有人替你排進度的星期。你會享受自主，還是更需要有人協調？',
     'workplace-strength-weakness':'回想上次團隊卡關時，大家最常請你處理哪一件事。',
     'family-dynamics':'最近一次家裡有事，誰做了決定，又是誰在收尾？',
@@ -43,22 +42,13 @@ var PlainReading=(function(){
     decision:'寫下還不知道答案的一個問題，找能確認這件事的人問清楚。',
     study:'合上筆記，試著用自己的話說明今天學到的重點。'
   };
-  function situation(draw,cat,sub,question) {
-    var cues=draw.map(tarotPractice),job=cat==='career';
-    var lead=job?'先把眼前能改變的工作條件，和需要換環境才能解決的問題分開。':'今天可以先'+cues[2]+'。';
-    var action=job?'挑一個正在考慮的職缺，問問做過這份工作的人，一週裡最常碰到的困難是什麼。':'把這件事排進今天的行程，先做十五分鐘，再決定是否繼續。';
-    if(job&&/轉職|離職|換工作/.test(question)){
-      lead='可以先探索職缺，不必現在就決定離職。先確認下一份工作能否改善你目前最想離開的原因。';
-      action='寫下最想換工作的原因。假如是工時，下次面試就問團隊上週實際有幾天準時下班。';
-    }
-    var lines=['回看最近一週，你有沒有機會'+cues[0]+'？','如果你很難'+cues[1]+'，這可能就是目前卡住的地方。',job?'決定之前，試著'+cues[2]+'。':'如果你只做一件事，要怎麼知道它真的改善了眼前的困難？'];
-    if(sub==='career-timing'){
-      const rows=draw.map(d=>questionProjection(d,cat,sub));
-      lines=rows.map(row=>polishSentence(row.facets.context));
-      action=rows[2].action;
-    }
-    if(draw[1].card.id==='swords-8'&&!draw[1].reversed)lines[1]=job?'把職缺明列的必要條件，和你擔心自己不夠好的地方分開。後者可以先用一次投遞去驗證。':'先問自己「我真的沒有選擇，還是不確定做了之後會怎樣？」';
-    return {lead:lead,focus:draw.map(function(d,i){return {label:d.pos.zh+' · '+Insight.read(d).label,text:lines[i]};}),action:action};
+  function situation(draw,cat) {
+    const cues=draw.map(tarotPractice),job=cat==='career';
+    const lead=job?'先把眼前能改變的工作條件，和需要換環境才能解決的問題分開。':'今天可以先'+cues[2]+'。';
+    const action=job?'挑出本週最花時間的一件事，和同事確認有哪些工作能重新分配。':'把這件事排進今天的行程，先做十五分鐘，再決定是否繼續。';
+    const lines=['回看最近一週，你有沒有機會'+cues[0]+'？','如果你很難'+cues[1]+'，這可能就是目前卡住的地方。',job?'決定之前，試著'+cues[2]+'。':'如果你只做一件事，要怎麼知道它真的改善了眼前的困難？'];
+    if(draw[1].card.id==='swords-8'&&!draw[1].reversed)lines[1]=job?'把工作上明確的限制和你擔心的結果分開，找一件可以向同事確認的事。':'先問自己「我真的沒有選擇，還是不確定做了之後會怎樣？」';
+    return {lead,focus:draw.map((d,i)=>({label:d.pos.zh+' · '+Insight.read(d).label,text:lines[i]})),action};
   }
   function meaning(d,cat) {
     if(cat==='love') return Insight.read(d).text;
@@ -67,10 +57,11 @@ var PlainReading=(function(){
     var value=line?line[d.reversed?1:0]:(d.reversed?d.card.revZh:d.card.upZh);
     return value.replace(/[。！]+$/,'');
   }
-  function build(draw,cat,sub,spread,question) {
+  function build(draw,cat,sub,spread,question,focusAreas) {
     if(!draw.length || !next[cat] || spread==='yesno' || spread==='fork' || sub==='dc-ab')return null;
+    const goal=cat==='career' && (!sub||sub==='career-timing') && careerGoal(question,focusAreas);
     if (spread==='three-issue' && draw.length===3 &&
-        ((cat==='general'&&!sub) || (cat==='career'&&(!sub||sub==='career-timing'))))return situation(draw,cat,sub,question);
+        !sub && !goal && (cat==='general'||cat==='career'))return situation(draw,cat);
     var plan=(READING_QUESTION_PLANS[cat]||{})[sub];
     var main=draw.find(function(d){return posRole(d.pos.zh)===(plan?plan[2]:'present');})||draw[0];
     var lead=questions[sub]||'';
@@ -84,15 +75,17 @@ var PlainReading=(function(){
     if(sub==='major-fit'&&facts.studyDirection)lead='可以先試一門「'+facts.studyDirection+'」相關的課，再決定要不要長期投入。';
     if(sub==='opportunity-source')lead='可以先了解「'+facts.jobs+'」相關的服務，有沒有實際付費需求。';
     var action=plan?plan[3]+'。':next[cat];
-    if(cat==='career'&&/轉職|換工作|離職/.test(question)&&(!sub||sub==='career-timing')){
-      lead='可以先探索新職缺。要不要離開，取決於下一份工作能否改善你現在最想離開的原因。';
-      action='寫下這次最想改變的一件事，例如工時。下一場面試就問團隊上週有幾天準時下班。';
+    if(goal || sub==='career-timing') {
+      const reading=buildPlannedQuestionReading(cat,'career-timing',draw,posRole,goal);
+      lead=goal?goal.lead:'先想清楚你最想改變的工作條件，再找一件這週能確認的事。';
+      action=reading.action;
     }
     var selected=draw.length<=3?draw:draw.filter(function(d){return d===main||posRole(d.pos.zh)==='obstacle'||d===draw[draw.length-1];}).slice(0,3);
     var focus=selected.map(function(d){
-      var t=meaning(d,cat);
-      if(d.card.id==='swords-8'&&!d.reversed&&cat==='career')t='先分清哪些是職缺明列的條件，哪些是你還沒投履歷就認定自己做不到的事';
-      return {label:d.pos.zh+' · '+Insight.read(d).label,text:t+'。'};
+      const text=goal||sub==='career-timing'
+        ? polishSentence(questionProjection(d,cat,'career-timing',goal).facets.context)
+        : meaning(d,cat)+'。';
+      return {label:d.pos.zh+' · '+Insight.read(d).label,text};
     });
     if(!lead) {
       var first=focus.shift();
@@ -103,7 +96,7 @@ var PlainReading=(function(){
     return {lead:lead, focus:focus,action:action};
   }
   function panel() {
-    var s=build(state.drawn,state.category,state.subtopic,state.spread,state.question||'');
+    var s=build(state.drawn,state.category,state.subtopic,state.spread,state.question||'',state.wizFocusSel.career);
     if(!s)return '';
     return '<section class="mdx box"><small>本次重點</small><h3>'+esc(s.lead)+'</h3>'+
       s.focus.map(function(item){return '<strong>'+esc(item.label)+'</strong><p>'+esc(item.text)+'</p>';}).join('')+

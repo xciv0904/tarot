@@ -63,3 +63,13 @@ dialog.paper{width:min(100%,600px);max-width:100vw;height:100dvh;max-height:100d
 .paper :is(textarea,select,button,summary):focus-visible{outline:2px solid var(--brand-bright);outline-offset:3px}
 .paper #md-hint{color:var(--brand-bright);padding:8px 0;border-top:1px solid var(--border)}
 .paper #stage-edit .box{scroll-margin-top:72px}
+
+.paper .plans{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.paper .plans section{border:1px solid var(--border);border-radius:14px;padding:13px;background:var(--bg-raised)}
+.paper .plans small{display:block;letter-spacing:0}
+.paper .plans strong{display:block;font-size:16px;color:var(--text);margin-top:5px}
+.paper .plans p{font-size:13px;line-height:1.7;margin-bottom:0}
+.paper .save-report{width:100%;margin-top:12px}
+.paper .saved-entry{padding:16px 0;border-bottom:1px solid var(--border)}
+.paper .saved-entry h3{margin:6px 0 12px}
+@media(max-width:360px){.paper .plans{grid-template-columns:1fr}}
