@@ -460,7 +460,8 @@ var PlainReading=(function(){
     return '<section class="mdx box"><small>本次重點'+(setting?'　／　'+setting.label:'')+'</small><h3>'+esc(s.lead)+'</h3>'+
       s.focus.map(function(item){return '<strong>'+esc(item.label)+'</strong><p>'+esc(item.text)+'</p>';}).join('')+
       '<strong>可以先做的事</strong><p>'+esc(s.action)+'</p>'+
-      (state.category==='health'||state.category==='wealth'?'<div class="note">僅供反思，無法作為診斷或投資依據。</div>':'')+'</section>';
+      (state.category==='health'||state.category==='wealth'?'<div class="note">僅供反思，無法作為診斷或投資依據。</div>':'')+
+      (typeof Studio!=='undefined'?Studio.feedback('塔羅摘要'):'')+'</section>';
   }
   return {panel,build,
     settings:Object.entries(settings).map(([key,item])=>[key,item.label]),

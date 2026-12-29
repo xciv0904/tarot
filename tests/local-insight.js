@@ -300,6 +300,31 @@ vm.runInContext(`
   assert.equal(careerGoal('',['升遷或責任會怎麼變化']).label,'內部升遷');
   console.log('Relationship events and five career goals on three spreads passed');
   assert.equal(Insight.context(0,{background:'他說只想當朋友',event:'stop'}).event,'stop');
+  // Keep the same question and cards. Only the chart evidence changes.
+  const pair=spread(['cups-2','m9','m6','swords-8','m14']);
+  const prompt={question:'聊得很投緣，我們有機會更進一步嗎？',background:'我們經常聊到深夜，很少見面'};
+  const comparePair=(a,b)=>RelationshipReport.compare([{date:a,time:'09:15',city:0},{date:b,time:'17:20',city:0}]);
+  const chart=comparePair('1994-04-18','1992-10-06');
+  const readPair=(comparison,input=prompt)=>RelationshipReport.chapters(pair,0,comparison,null,input);
+  const seven=readPair(null), twelve=readPair(chart);
+  assert.equal(seven.length,7);
+  assert.equal(twelve.length,12);
+  assert.deepEqual(seven.slice(0,6),twelve.slice(0,6));
+  assert.match(seven[5].body,/繼續聊天.*見面/);
+  assert.match(twelve[11].title,/溝通/);
+  assert.match(twelve[11].body,/時間還沒定下來/);
+  assert(twelve[9].basis.includes(twelve[11].basis));
+  assert(chart.model.aspects.some(a=>twelve[11].basis.includes(synastryAspectLine(a))));
+  const different=readPair(comparePair('1996-05-27','1987-02-10'));
+  assert.notEqual(twelve[11].body,different[11].body);
+  assert.match(different[11].title,/安全感/);
+  const noPatterns={...chart,model:{...chart.model,analysis:{...chart.model.analysis,patterns:[]}}};
+  assert.deepEqual(readPair(noPatterns).at(-1),seven.at(-1));
+  for(const event of ['stop','space','friends','declined','silent','solo','vague','cancel']) {
+    const input={question:prompt.question,event};
+    assert.deepEqual(readPair(chart,input).at(-1),readPair(null,input).at(-1),event);
+  }
+  console.log('Chart-specific final steps, evidence, fallback and eight contact boundaries passed');
   const privateText='私密背景只留記憶體';
   const full=RelationshipReport.chapters(draw,2,model,null,{background:privateText+'已讀不回',question:'我該主動嗎'});
   assert.equal(full.length,12);
@@ -359,6 +384,10 @@ async function checkReportStorage() {
   assert(article.innerHTML.includes(saved.rows[0].body));
   assert(!article.innerHTML.includes('<em>'));
   assert.match(article.innerHTML,/下載 7 章/);
+  assert.match(article.innerHTML,/看結論.*看走向.*看下一步/s);
+  assert.match(article.innerHTML,/符合我的情況.*看不懂.*沒有幫助/s);
+  assert.equal((article.innerHTML.match(/<option value=/g)||[]).length,8);
+  assert(!c.Studio.feedback('關係摘要').includes('我該主動嗎'));
   c.Studio.removeSaved(saved.id);
   assert.equal(values.get(key),'[]');
   await c.Studio.route();

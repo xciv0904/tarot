@@ -12,7 +12,7 @@ var Studio = (function () {
   // startReading creates a fresh picked array before dealing a new draw.
   // Associate the private draft only with that session, never a global last form.
   const drafts=new WeakMap();
-  const menu=['先說結論','你在意的是什麼？','怎麼看懂對方的回應？','相處時哪裡容易卡住？','最容易誤判的地方','關係可能的走向','你們如何感受到愛？','彼此靠近的原因','從哪裡開始容易誤會？','合盤與牌面放在一起看','接下來三個月','現在可以怎麼做？'];
+  const menu=['先說結論','你在意的是什麼？','怎麼看懂對方的回應？','相處時哪裡容易卡住？','最容易誤判的地方','照原來的方式走，或換個做法？','你們如何感受到愛？','彼此靠近的原因','從哪裡開始容易誤會？','合盤與牌面放在一起看','接下來三個月','結合牌面與合盤的行動建議'];
   function link(key,label,css) {
     return '<a class="'+(css||'')+'" href="#'+key+'">'+label+'</a>';
   }
@@ -137,16 +137,19 @@ var Studio = (function () {
     document.getElementById('md-question').focus();
   }
   function product() {
-    return '<div class="cover">'+art()+'<small>RELATIONSHIP　 /　01</small><h2>我們之間，<br>算什麼關係？</h2><p>五張關係牌 · 可加雙人合盤<br>兩種報告都能下載 PDF</p></div>'+
-      '<h3>只知道自己的感受，也能開始</h3>'+
-      '<div class="plans"><section><small>純塔羅　·　7 章</small><strong>預計 NT$99</strong><p>不用出生資料。從五張牌看彼此的互動、容易誤會的地方和下一步。</p></section>'+
-      '<section><small>塔羅＋合盤　·　12 章</small><strong>預計 NT$199</strong><p>原牌加 5 章。須雙方出生日期和城市，時間可留白。請先取得對方同意。</p></section></div>'+
-      '<p class="note">體驗期間兩種報告都免費。先抽牌讀 7 章，再決定是否加入合盤。</p>'+
+    return '<div class="cover">'+art()+'<small>RELATIONSHIP　 /　01</small><h2>我們之間，<br>算什麼關係？</h2><p>先抽 5 張牌，從你最在意的<br>那次互動開始。</p></div>'+
+      '<div class="actions start-reading"><button class="primary" onclick="Studio.focusForm()">開始免費解讀　↓</button>'+link('sample','試閱 12 章範例','sub')+'</div>'+
+      '<div class="plans" aria-label="三種解讀內容">'+
+        '<section><h3>關係摘要 <small>抽牌後立即看</small></h3><strong>免費</strong><p>對方這樣回應，代表什麼？先看一句結論、牌面線索和下一步。</p></section>'+
+        '<section><h3>塔羅深讀 <small>7 章 · PDF</small></h3><strong>預計 NT$99</strong><p>維持現狀或換個做法，各有什麼影響？找出容易誤判的地方。免填出生資料。</p></section>'+
+        '<section><h3>雙人合盤 <small>12 章 · PDF</small></h3><strong>預計 NT$199</strong><p>同一句話，為什麼兩人聽起來不一樣？用原來的牌對照雙方星盤，找出適合的溝通方式。</p></section>'+
+      '</div><p class="trial">目前全程免費，無須付款。抽一次牌就能逐步看完。</p>'+
+      '<p class="note">加看合盤時，請先取得對方同意。需雙方出生日期和城市，時間可留白。</p>'+
       '<div class="box">'+contextFields(draft?draft.stage:0,draft?draft.input:{})+
       '<div class="note">試閱返回會保留草稿，重新整理即清除。抽牌後問題會留在本機紀錄與 PDF，背景原文不保存。</div>'+
-      '<button class="primary" onclick="Studio.start()">免費開始抽 5 張牌</button>'+link('sample','試閱 12 章完整範例　↗','more')+
+      '<button class="primary" onclick="Studio.start()">免費開始抽 5 張牌</button>'+
       '<button class="more" onclick="Studio.resetDraft()">清除草稿</button></div>'+
-      '<h3>報告內容</h3><p>純塔羅包含前 6 章及最後的行動建議。加入雙人合盤後，會在行動建議之前補入第 7 至 11 章。</p><ol>'+menu.map(m=>'<li>'+m+'</li>').join('')+'</ol>'+
+      '<details><summary>查看 12 章完整目錄</summary><ol>'+menu.map(m=>'<li>'+m+'</li>').join('')+'</ol></details>'+
       '<p class="note">免登入。出生資料只用於本機計算。內容供自我探索，無法驗證他人的想法。</p>';
   }
   function inputForDraw() {
@@ -167,8 +170,83 @@ var Studio = (function () {
   }
   function panel() {
     const rec=recordForDraw(), rows=rec.rows, ctx=Insight.context(rec.stage,rec.input);
-    return '<section class="mdx box"><small>'+esc(ctx.label)+'　／　關係摘要</small><h3>'+esc(ctx.question)+'</h3><p>'+esc(rows[0].body)+'</p><strong>'+esc(rows[2].title)+'</strong><p>'+esc(rows[2].body)+'</p><strong>'+esc(rows.at(-1).title)+'</strong><p>'+esc(rows.at(-1).body)+'</p>'+
-      link('personal','閱讀我的報告與下載 PDF　→','primary')+'<div class="note">'+(rec.full?'已加入雙人合盤，共 12 章。':'純塔羅共 7 章。雙方出生日期、城市齊全時可加入合盤，擴充為 12 章。')+'</div></section>';
+    const next=rows.at(-1);
+    return '<section class="mdx box"><small>免費摘要　／　'+esc(ctx.label)+'</small><h3>'+esc(ctx.question)+'</h3>'+
+      '<p>'+esc(rows[0].body.split('\n')[0])+'</p><strong>'+esc(rows[2].title)+'</strong><p>'+esc(rows[2].body.split('\n')[0])+'</p>'+
+      '<div class="source">'+esc(rows[2].basis)+'</div>'+
+      '<strong>可以先做的事</strong><p>'+esc(next.body.split('\n')[0])+'</p>'+
+      '<div class="more-reading"><strong>'+(rec.full?'雙人合盤已完成':'用這組牌再看深一點')+'</strong><p>'+
+        esc(rec.full?next.title:rows[5].title)+'</p>'+
+        link('personal','閱讀 '+rows.length+' 章'+(rec.full?'雙人報告':'塔羅報告')+'　→','primary')+
+        '<div class="note">體驗期間免費，含 PDF。'+(rec.full?'':'讀完也可以加入雙人合盤。')+'</div></div>'+
+      feedback('關係摘要')+'</section>';
+  }
+
+  // Responses stay in the open view. Only fixed labels and chapter numbers
+  // can enter the text a reader chooses to copy.
+  const ratings=['符合我的情況','看不懂','沒有幫助'];
+  function feedback(kind,rows) {
+    return '<div class="reader-feedback" data-kind="'+esc(kind)+'"><strong>這份解讀有幫上忙嗎？</strong>'+
+      '<div class="rating" role="group" aria-label="解讀回饋">'+
+      ratings.map((label,i)=>'<button type="button" aria-pressed="false" onclick="Studio.rate(this,'+i+')">'+label+'</button>').join('')+'</div>'+
+      '<div class="response" hidden>'+
+      (rows?'<label>想回饋哪一段？<select onchange="Studio.respond(this)"><option value="0">整份報告</option>'+
+        rows.map((r,i)=>'<option value="'+(i+1)+'">'+(i+1)+'　'+esc(r.title)+'</option>').join('')+'</select></label>':'')+
+      '<div class="response-help" role="status"></div><div class="note">回饋只留在本頁，不會送出。想分享給站主，可複製下方文字。</div>'+
+      '<div class="copy-rating"><span></span><button type="button" onclick="Studio.copyRating(this)">複製回饋</button></div>'+
+      '<div class="note" role="status"></div></div></div>';
+  }
+  function rate(btn,index) {
+    const box=btn.closest('.reader-feedback');
+    const repeat=btn.getAttribute('aria-pressed')==='true';
+    box.querySelectorAll('.rating button').forEach(b=>b.setAttribute('aria-pressed',String(!repeat && b===btn)));
+    box.querySelector('.response').hidden=repeat;
+    if(repeat) return;
+    box.dataset.rating=index;
+    respond(btn);
+  }
+  function respond(el) {
+    const box=el.closest('.reader-feedback');
+    const index=Number(box.dataset.rating), chapter=Number(box.querySelector('select')?.value||0);
+    const report=box.closest('dialog')?current:null;
+    let message='';
+    if(index===0) {
+      message=report?'想日後再讀，可以下載 PDF，留住這次的解讀。':'可以把最後的建議記下來，下次遇到相似的情況再回頭看。';
+    } else if(index===1) {
+      if(report) {
+        const guides=[
+          '先讀第一章的結論，再看最後一章可以試做的事。','這裡直接回答你問的事，下面的牌名是解讀依據。','這段談你在意什麼，只要對照自己的感受就好。',
+          '只看對方已經說過或做過的事，別把猜測當成答覆。','試著找出一件讓兩人為難的事，例如誰安排時間。','把你擔心的結果和已經發生的事分開看。',
+          '想一想，哪一個改變是你自己能決定的？','兩個人感受到關心的方式可能不同，想想最近哪件小事讓你安心。','這段解釋兩人可能在哪些地方容易親近，不能證明對方喜歡你。',
+          '回想一次說法不同的經驗，對照這一段是否符合。','這裡把一張挑戰牌和雙方星盤一起看。若與當事人的說法有出入，以本人說的為準。','日期只是留意互動的時間，不能預測對方會不會聯絡。'
+        ];
+        message=chapter===report.rows.length ? '先看第一步。'+esc(report.rows.at(-1).body.split('\n')[0]) : guides[chapter];
+        if(chapter) message+='<button class="text" onclick="Studio.jump('+(chapter-1)+')">回到這一章 ↑</button>';
+      } else message='先看最上面的結論，再看「可以先做的事」。牌名和正逆位是在說明建議從哪裡來。';
+    } else if(report && !report.saved && !report.demo) {
+      message='最近的互動如果判斷錯了，可以改好背景，用原來的五張牌再讀一次。<button class="text" onclick="Studio.change()">調整問題與背景 ↑</button>';
+    } else {
+      message=report?'想換一個更貼近自己的情境，可以重新填寫問題。'+link('relationship','開始新的關係解讀 →','more'):
+        box.dataset.kind==='關係摘要'?link('personal','開啟報告，用原牌調整背景 →','more'):'把問題縮小到最近碰到的一件事，例如「這週哪件事最需要我先處理？」';
+    }
+    box.querySelector('.response-help').innerHTML=message;
+    const copy=box.querySelector('.copy-rating');
+    copy.querySelector('span').textContent=[box.dataset.kind,chapter?'第 '+chapter+' 章':'',ratings[index]].filter(Boolean).join(' · ');
+    copy.nextElementSibling.textContent='';
+  }
+  async function copyRating(btn) {
+    const line=btn.previousElementSibling, status=btn.parentElement.nextElementSibling;
+    try {
+      await navigator.clipboard.writeText(line.textContent);
+      status.textContent='已複製，尚未傳送給任何人。';
+    } catch {
+      status.textContent='無法使用剪貼簿，請長按或選取上方的回饋文字複製。';
+    }
+  }
+  function jump(index) {
+    const target=root.querySelectorAll('.chapters section')[index];
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'start'});
   }
   function cards(draw) {
     return '<div class="five">'+draw.map(function(d,i){
@@ -188,6 +266,10 @@ var Studio = (function () {
     const ctx=result.context || Insight.context(s,result.input);
     var h='<small>'+(demo?'完整試閱　／　虛構案例':full?'我的雙人報告':'我的塔羅報告')+'　·　'+rows.length+' 章</small><h2>'+esc(ctx.question)+'</h2>'+
       '<p>'+(demo?'小禾和阿澄經常聊到深夜，卻很少談起彼此的關係。小禾想知道，現在適合把話說開嗎？':esc(describe(ctx)))+'</p>'+cards(draw);
+    h+='<nav class="chapter-nav" aria-label="跳到報告段落">'+
+      '<button onclick="Studio.jump(0)">看結論</button><button onclick="Studio.jump(5)">看走向</button>'+
+      (full?'<button onclick="Studio.jump(9)">看合盤</button>':'')+
+      '<button onclick="Studio.jump('+(rows.length-1)+')">看下一步</button></nav>';
     if(demo) h+='<details><summary>這份範例如何產生？</summary><p>範例採用兩筆虛構出生資料，台北市 1994/04/18 09:15 及 1992/10/06 17:20，搭配固定五張牌。合盤與近期時序都由原站計算，沒有使用你的個人資料。</p></details>';
     else if(!result.saved) h+='<div class="actions">'+link('birth',full?'重新輸入合盤資料':'加入雙人合盤　＋','sub')+'<button class="sub" onclick="Studio.change()">調整問題與背景</button></div><div id="stage-edit"></div>';
     if(!demo && !result.saved) h+='<div class="note">'+(result.savedId?'這份報告已保存。修改問題或加入合盤後，可另存新版。':'未保存的報告會在重新整理後消失。保存會把問題、五張牌和完整章節留在本機瀏覽器，不含背景原文或出生表單。共用裝置請留意隱私。')+'</div>'+
@@ -196,8 +278,11 @@ var Studio = (function () {
     h+='<button class="primary" onclick="Studio.download(this)">下載 '+rows.length+' 章 PDF　↓</button><div role="status"></div>';
     if(full) h+='<p class="note">'+esc(reliability(result))+'</p>';
     h+='<div class="chapters">'+rows.map(function(r,i){
-      return '<section><small>'+String(i+1).padStart(2,'0')+'　/　'+(full&&i>=6&&i<11?'雙人合盤':'關係解讀')+'</small><h3>'+esc(r.title)+'</h3><p>'+esc(r.body)+'</p><div class="source">'+esc(r.basis)+'</div></section>';
+      const last=i===rows.length-1;
+      return '<section tabindex="-1"'+(last?' class="action-chapter"':'')+'><small>'+String(i+1).padStart(2,'0')+'　/　'+(last?'行動建議':full&&i>=6?'雙人合盤':'關係解讀')+'</small><h3>'+esc(r.title)+'</h3><p>'+esc(r.body)+'</p><div class="source">'+esc(r.basis)+'</div></section>';
     }).join('')+'</div><p class="note">本機規則解讀，供娛樂與自我探索。牌面不能代替本人表態，行運也不能保證特定事件。</p>'+
+      (!full&&!result.saved?'<div class="more-reading"><strong>你們怎麼表達關心？</strong><p>保留這五張牌，加入雙方的出生日期和城市，看看彼此容易誤會的地方。請先取得對方同意。</p>'+link('birth','免費體驗雙人合盤　→','sub')+'</div>':'')+
+      feedback((demo?'試閱・':'')+rows.length+' 章報告',rows)+
       '<button class="primary" onclick="Studio.download(this)">下載完整 PDF　↓</button><div role="status"></div>'+(demo?link('relationship','開始我的關係解讀 →','more'):result.saved?link('reports','返回我的報告','more'):'<button class="more" onclick="Studio.hide()">返回原始牌陣</button>');
     content(h);
   }
@@ -295,10 +380,15 @@ var Studio = (function () {
     var old=document.querySelector('#summary-panel .mdx.box');
     if(old && isRelationship()) old.outerHTML=panel();
   }
+  function focusForm() {
+    const stage=document.getElementById('md-stage');
+    stage.focus({preventScroll:true});
+    stage.closest('.box').scrollIntoView({block:'start'});
+  }
   function change() {
     const el=document.getElementById('stage-edit');
     el.innerHTML='<div class="box">'+contextFields(current.stage,current.input,true)+'<button class="primary" onclick="Studio.rebuild()">用同一組牌重新解讀</button></div>';
-    document.getElementById('md-stage').focus();
+    focusForm();
   }
   function rebuild() {
     const stage=+document.getElementById('md-stage').value, input=readInput();
@@ -403,5 +493,5 @@ var Studio = (function () {
     window.addEventListener('hashchange',route);
     window.addEventListener('DOMContentLoaded',route);
   }
-  return {wizardContext,selfHint,startSelf,save,removeSaved,clearSaved,resetDraft,home:home,hint:hint,quick:quick,start:start,hide:hide,isRelationship:isRelationship,panel:panel,submit:submit,change:change,rebuild:rebuild,route:route,download:download};
+  return {feedback,rate,respond,copyRating,jump,focusForm,wizardContext,selfHint,startSelf,save,removeSaved,clearSaved,resetDraft,home:home,hint:hint,quick:quick,start:start,hide:hide,isRelationship:isRelationship,panel:panel,submit:submit,change:change,rebuild:rebuild,route:route,download:download};
 })();
