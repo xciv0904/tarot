@@ -25,7 +25,35 @@ var Studio = (function () {
         return '<button onclick="Studio.quick('+i+')"><img alt="" src="assets/cards/RWSa-T-'+t[5]+'.webp"><small>'+t[0]+' · '+(t[4]==='relationship'?'5':'3')+' 張</small>'+t[1]+'</button>';
       }).join('')+'</div><h3>自由探索</h3></section>';
   }
-  function quick(i) { beginDraw(popular[i]); }
+  function quick(i) {
+    const topic=popular[i];
+    if(topic[2]==='career') return beginDraw(topic);
+    shell('quick');
+    if(topic[2]==='general') {
+      root.setAttribute('aria-label','自我占卜');
+      const options=PlainReading.settings.map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('');
+      return content('<small>自我占卜　／　3 張牌</small><h2>'+topic[1]+'</h2>'+
+        '<label>最近在煩惱什麼？（選填）<textarea id="md-self" rows="3" maxlength="300" oninput="Studio.selfHint()" placeholder="例如，最近在照顧家人，整晚都睡不好。"></textarea></label>'+
+        '<label>這次想先看<select id="md-setting" onchange="Studio.selfHint()"><option value="">依問題判斷</option>'+options+'<option value="general">一般生活</option></select></label>'+
+        '<p id="md-self-hint" role="status">這次會用一般生活的例子。可以直接抽牌，或選一個想談的情境。</p>'+
+        '<button class="primary" onclick="Studio.startSelf()">開始抽 3 張牌</button><p class="note">問題會留在本機占卜紀錄，請省略姓名等私人資料。</p>');
+    }
+    content('<small>關係解讀　／　5 張牌</small><h2>'+topic[1]+'</h2>'+contextFields(topic[6],{})+
+      '<button class="primary" onclick="Studio.start()">開始抽 5 張牌</button><p class="note">問題會出現在本機紀錄與 PDF。補充的背景原文不保存。</p>');
+  }
+  function selfHint() {
+    const question=document.getElementById('md-self').value;
+    const choice=document.getElementById('md-setting').value;
+    const label=PlainReading.settingLabel(question,choice);
+    document.getElementById('md-self-hint').textContent='這次會用「'+label+'」的例子。'+
+      (!choice && label==='一般生活'?'如果同時有幾件事，可以在上方選一個重點。':'');
+  }
+  function startSelf() {
+    const question=document.getElementById('md-self').value.trim();
+    const choice=document.getElementById('md-setting').value;
+    beginDraw(popular[3],{question});
+    if(choice) PlainReading.choose(state.picked,choice);
+  }
   function beginDraw(t,input={}) {
     hide();
     state.wizardStep=1;
@@ -43,9 +71,20 @@ var Studio = (function () {
     draft=null;
     beginDraw(t,input);
   }
-  function isRelationship() {
-    return state.deck==='tarot' && state.category==='love' && state.spread==='relationship' && state.drawn.length===5 &&
+  function relationshipTopic() {
+    return state.deck==='tarot' && state.category==='love' && state.spread==='relationship' &&
       (!state.subtopic || ['crush','reunion','marriage-longterm','pace-pattern'].includes(state.subtopic));
+  }
+  function isRelationship() {
+    return relationshipTopic() && state.drawn.length===5;
+  }
+  function wizardContext() {
+    if(relationshipTopic()) return Insight.context(stageForDraw(),inputForDraw()).label;
+    if(state.deck==='tarot' && state.readingMode!=='combined' && state.spread==='three-issue' &&
+       state.category==='general' && (!state.subtopic || state.subtopic==='priority-focus')) {
+      return PlainReading.settingLabel(state.question);
+    }
+    return '';
   }
   function stageForDraw() {
     var i=Insight.topics.findIndex(function(t){return t[1]===state.question;});
@@ -62,15 +101,20 @@ var Studio = (function () {
   }
   function contextFields(stage,input={},editing=false) {
     const options=Insight.focuses.map(([key,label])=>'<option value="'+key+'" '+(input.focus===key?'selected':'')+'>'+label+'</option>').join('');
+    const ctx=Insight.context(stage,input);
     const events=Insight.events.map(([key,label])=>'<option value="'+key+'" '+(input.event===key?'selected':'')+'>'+label+'</option>').join('');
     return stagePicker(stage)+
       '<label>你最想問什麼？（選填）<textarea id="md-question" rows="2" maxlength="300" placeholder="'+esc(Insight.topics[stage][1])+'" oninput="Studio.hint()">'+esc(input.question)+'</textarea></label>'+
       '<details'+(editing||input.background||input.focus||input.event?' open':'')+'><summary>補充最近的互動、指定解讀重點</summary>'+
       '<label>最近發生了什麼？（選填）<textarea id="md-background" rows="3" maxlength="300" placeholder="例如，最近都是我先開口，上次邀約已讀不回。" oninput="Studio.hint()">'+esc(input.background)+'</textarea></label>'+
       '<label>想深入了解<select id="md-focus" onchange="Studio.hint()"><option value="">依問題自動判斷</option>'+options+'</select></label>'+
-      '<label>最近一次互動<select id="md-event" onchange="Studio.hint()"><option value="">依文字判斷</option><option value="none" '+(input.event==='none'?'selected':'')+'>略過互動推測</option>'+events+'</select></label>'+
-      '<p class="note">若下方重點和實際情況有出入，可在這裡調整。對方明確拒絕時，仍以對方意願為準。</p></details>'+
-      '<div id="md-hint" class="note" role="status">'+esc(describe(Insight.context(stage,input)))+'</div>';
+      '</details><label>最近一次互動<select id="md-event" onchange="Studio.hint()"><option value="">依文字判斷</option><option value="none" '+(input.event==='none'?'selected':'')+'>略過互動推測</option>'+events+'</select></label>'+
+      '<div id="md-hint" class="note" role="status">'+esc(confirmContext(ctx))+'</div>';
+  }
+  function confirmContext(ctx) {
+    const detail=Insight.isBoundary(ctx.event)?'以當事人已說明的意願為準。若判斷有誤，請修改原句。':
+      ctx.event?'與實際情況不同時，可在上方調整。':'如果已有回覆或約定，可以在上方選擇。';
+    return describe(ctx)+(ctx.fallback?'':'。')+detail;
   }
   function describe(ctx) {
     return '本次重點　'+ctx.label+(ctx.fallback?'。未辨識出具體問題，先依關係情境解讀。':'');
@@ -85,7 +129,7 @@ var Studio = (function () {
     field.placeholder=Insight.topics[stage][1];
     const input=readInput();
     if(location.hash==='#relationship') draft={stage,input};
-    document.getElementById('md-hint').textContent=describe(Insight.context(stage,input));
+    document.getElementById('md-hint').textContent=confirmContext(Insight.context(stage,input));
   }
   function resetDraft() {
     draft=null;
@@ -105,14 +149,17 @@ var Studio = (function () {
       '<h3>報告內容</h3><p>純塔羅包含前 6 章及最後的行動建議。加入雙人合盤後，會在行動建議之前補入第 7 至 11 章。</p><ol>'+menu.map(m=>'<li>'+m+'</li>').join('')+'</ol>'+
       '<p class="note">免登入。出生資料只用於本機計算。內容供自我探索，無法驗證他人的想法。</p>';
   }
+  function inputForDraw() {
+    const question=Insight.topics.some(t=>t[1]===state.question)?'':state.question||'';
+    return {question,focus:!question ? ({crush:'feelings','marriage-longterm':'commitment','pace-pattern':'progress'}[state.subtopic]||'') : ''};
+  }
   function recordForDraw() {
     const draw=state.drawn;
     if(!records.has(draw)) {
       const pickedDraft=drafts.get(state.picked);
       drafts.delete(state.picked);
       const stage=pickedDraft ? pickedDraft.stage : stageForDraw();
-      const question=Insight.topics.some(t=>t[1]===state.question)?'':state.question||'';
-      const input=pickedDraft ? pickedDraft.input : {question,focus:!question ? ({crush:'feelings','marriage-longterm':'commitment','pace-pattern':'progress'}[state.subtopic]||'') : ''};
+      const input=pickedDraft ? pickedDraft.input : inputForDraw();
       const rows=RelationshipReport.chapters(draw,stage,null,null,input);
       records.set(draw,{draw,stage,input,rows});
     }
@@ -278,10 +325,10 @@ var Studio = (function () {
   function shell(key) {
     if(!root) {
       root=document.createElement('dialog'); root.className='mdx paper';
-      root.setAttribute('aria-label','Mystic Deck 關係報告');
       root.oncancel=hide;
       document.body.appendChild(root);
     }
+    root.setAttribute('aria-label','Mystic Deck 關係報告');
     var back=key.startsWith('report-') ? link('reports','‹　我的報告') : key==='sample' ? link('relationship','‹　專題介紹') : key==='birth'?link('personal','‹　我的報告'):'<button onclick="Studio.hide()">‹　返回</button>';
     root.innerHTML='<header>'+back+'<small>MYSTIC DECK</small><button aria-label="關閉" onclick="Studio.hide()">✕</button></header><article></article>';
     if(!root.open) root.showModal();
@@ -356,5 +403,5 @@ var Studio = (function () {
     window.addEventListener('hashchange',route);
     window.addEventListener('DOMContentLoaded',route);
   }
-  return {save,removeSaved,clearSaved,resetDraft,home:home,hint:hint,quick:quick,start:start,hide:hide,isRelationship:isRelationship,panel:panel,submit:submit,change:change,rebuild:rebuild,route:route,download:download};
+  return {wizardContext,selfHint,startSelf,save,removeSaved,clearSaved,resetDraft,home:home,hint:hint,quick:quick,start:start,hide:hide,isRelationship:isRelationship,panel:panel,submit:submit,change:change,rebuild:rebuild,route:route,download:download};
 })();

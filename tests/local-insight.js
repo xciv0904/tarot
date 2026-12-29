@@ -94,6 +94,35 @@ assert.equal(new Set([...situations,...obstacles,...actions]).size,468);
   assert.match(focus(ids,2).focus[0].text,/都願意配合/);
   assert.match(focus(['m7','cups-2','pentacles-A'],0).focus[1].text,/誰先做/);
   assert.match(focus(['m7','pentacles-A','cups-2'],0).action,/訂位/);
+  const personal=(q,choice,sub='')=>PlainReading.build(hand(ids,3),'general',sub,'three-issue',q,[],choice);
+  const contexts=[
+    ['照顧家人讓我睡不好，重心該放在哪？',/接手照顧/],
+    ['最近準備考試，重心該放在哪？',/錯的題目/],
+    ['每天加班，手頭的工作做不完',/簡報/],
+    ['最近感情不順，常常等訊息',/散步/]
+  ];
+  const summaries=contexts.map(([q,expected])=>{
+    const r=personal(q);
+    assert.match(r.action,expected);
+    assert.doesNotMatch(JSON.stringify(r),/查車次|訂票|讀完第一章/);
+    assert.deepEqual(personal(q,'','priority-focus'),r);
+    return r;
+  });
+  for(const key of ['lead','action'])assert.equal(new Set(summaries.map(r=>r[key])).size,4);
+  const mixed='上班加班回家還要照顧家人';
+  assert.equal(PlainReading.settingLabel(mixed),'一般生活');
+  assert.deepEqual(personal(mixed,'care'),summaries[0]);
+  assert.deepEqual(personal(mixed,'work'),summaries[2]);
+  assert.deepEqual(personal(contexts[0][0],'general'),summary);
+  const conflict=focus(['m0','pentacles-9','swords-4'],2);
+  assert.match(conflict.lead,/機會.*休息|機會.*喘口氣/);
+  assert.match(conflict.action,/休息/);
+  for(const card of TAROT) for(const reversed of [false,true]) {
+    const three=hand(TAROT.filter(t=>t!==card).slice(0,2).map(t=>t.id).concat(card.id),reversed?4:0);
+    const plans=contexts.map(([q])=>PlainReading.build(three,'general','','three-issue',q));
+    assert(plans.every(plan=>plan.action && plan.lead && !/undefined|NaN/.test(JSON.stringify(plan))));
+    assert.equal(new Set(plans.map(plan=>plan.action)).size,4);
+  }
   const work=PlainReading.build(hand(ids,3),'career','','three-issue','');
   assert.match(work.action,/同事/);
 }
@@ -208,6 +237,35 @@ vm.runInContext(`
     ['他沒有已讀不回',''],['他沒有說不要再聯絡',''],['我們還沒約好',''],
     ['如果他回我了，我要不要再約他？',''],['他沒有回我','silent']
   ]) assert.equal(eventOf(input),expected,input);
+  for(const [background,expected] of [
+    ['他已經答應週六下午見面了。','confirmed'],['他答應今天見面','confirmed'],['她答應了我的邀約','confirmed'],
+    ['她還沒答應週六見面',''],['如果他答應週六見面，我就訂位',''],
+    ['如果他今天答應見面',''],['她說要冷靜一下','space'],['他說我不想再跟你聯絡了','stop'],
+    ['她沒有答應見面，後來才約好週日吃飯','confirmed'],
+    ['昨晚敲定時間，今天又取消了','cancel'],['今天他取消了，昨天說好週六見面','cancel'],
+    ['我們約好了，他沒有取消','confirmed'],['我沒收到回覆','silent'],
+    ['他說最近很忙，有空再約','vague'],['他說改天再約，今天答應週六見面','confirmed'],
+    ['他說我只把你當朋友。','friends'],['她只想當朋友','friends'],
+    ['他說暫時不想交往，後來跟我說晚安','declined'],['他拒絕了我的告白','declined'],
+    ['他說想先靜一靜','space'],['她希望我給她一點空間','space'],['她想要一些空間','space'],
+    ['他只想當朋友，又叫我不要再聯絡','stop'],['他明確說不要再聯絡，昨天又回我了','stop'],
+    ['我怕他說只想當朋友',''],['他不想只當朋友',''],['她說我們還是當朋友就好','friends'],
+    ['他說我只想跟你當朋友','friends'],['他沒有拒絕但是說只想當朋友','friends'],
+    ['我約他吃飯，他答應了','confirmed'],['他昨晚約我，後來我答應了','confirmed'],
+    ['昨天已讀不回今天回我了','replied'],['他沒有說只想當朋友',''],['如果他說不要再聯絡呢？',''],
+    ['我們不只是朋友',''],['他沒說不想交往',''],['我還沒有問過他','first']
+  ]) assert.equal(eventOf(background),expected,background);
+  for(const [background,phrase] of [['她只想當朋友','朋友'],['他說暫時不想交往','交往'],['她需要一點空間','空間']]) {
+    const input={background,question:'我還要主動約他嗎？',event:'confirmed'};
+    for(const comparison of [null,model]) {
+      const rows=RelationshipReport.chapters(moonHand(),0,comparison,[],input);
+      assert(rows[0].body.includes(phrase));
+      assert.doesNotMatch(JSON.stringify(rows),/已表明不想再聯絡|停止聯絡|週六下午可以嗎|你們已經約好|還沒問就先認定/);
+      assert.match(rows.at(-1).body,/停止追問|暫停/);
+    }
+  }
+  assert.match(reply(0,'他已經答應週六下午見面了').body,/見面時/);
+  assert.doesNotMatch(report(0,{question:'我要主動約他嗎？',background:'我還沒有問過他'})[0].body,/上一次提議/);
   for(const version of [report(0,update),RelationshipReport.chapters(draw,0,model,null,update)]) {
     assert.match(version[0].body,/自然傳訊息/);
     assert.match(version.at(-1).body,/時間地點/);
@@ -241,6 +299,7 @@ vm.runInContext(`
   assert.equal(careerGoal('我不打算換工作'),null);
   assert.equal(careerGoal('',['升遷或責任會怎麼變化']).label,'內部升遷');
   console.log('Relationship events and five career goals on three spreads passed');
+  assert.equal(Insight.context(0,{background:'他說只想當朋友',event:'stop'}).event,'stop');
   const privateText='私密背景只留記憶體';
   const full=RelationshipReport.chapters(draw,2,model,null,{background:privateText+'已讀不回',question:'我該主動嗎'});
   assert.equal(full.length,12);
@@ -268,6 +327,15 @@ async function checkReportStorage() {
         card:TAROT[i],reversed:i%2===1,flipped:true,pos
       }))});
   `,c);
+  assert.match(c.Studio.wizardContext(),/曖昧中/);
+  vm.runInContext(`{
+    const before={...state};
+    Object.assign(state,{category:'general',spread:'three-issue',wizardStep:4,subtopic:'priority-focus',readingMode:'cards',question:'最近準備考試'});
+    assert.match(renderWizard(TAROT_SPREADS,true),/解讀情境.*讀書與考試/);
+    Object.assign(state,{category:'love',spread:'relationship',subtopic:'crush',question:'她只想當朋友'});
+    assert.match(renderWizard(TAROT_SPREADS,true),/解讀情境.*只想當朋友/);
+    Object.assign(state,before);
+  }`,c);
   c.location.hash='#personal';
   await c.Studio.route();
   assert.match(article.innerHTML,/保存到我的報告/);

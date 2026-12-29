@@ -62,7 +62,12 @@ var Insight = (function () {
   // A reported boundary takes precedence over the cards and any manual focus.
   // Only derived descriptions, never the raw background, go into chapters.
   const events = {
-    stop:['拒絕或停止聯絡','若對方已表明不願意，請尊重這個答覆。牌面無法替對方改變決定。','即使以前有過很溫暖的互動，也不能用來推翻後來說的「不」。','停止追問或邀約。若對方要求不聯絡，請勿換帳號或託朋友傳話。','想說的話可以先寫給自己，不必送出。'],
+    stop:['要求停止聯絡','對方已表明不想再聯絡，請尊重這個決定。','即使曾經相處得很愉快，現在也要以對方明說的界線為準。','停止追問與聯絡，請勿換帳號或託朋友傳話。','想說的話可以先寫給自己，不必送出。'],
+    friends:['只想當朋友','請尊重對方想當朋友的意願，先放下發展戀情的打算。','你可以在意對方，也可以決定自己現在適不適合當朋友。','停止追問交往的可能。若彼此都願意當朋友，就按朋友的方式相處。','如果每次聊天都讓你重新燃起期待，你也可以先拉開一點距離。'],
+    declined:['已婉拒感情或邀約','請尊重這次的拒絕。對方沒有答應交往或邀約，先停下來。','期待沒有得到回應，感到失落很正常。對方的選擇不等於對你的評價。','停止追問或重複邀約，先把原本預留的時間還給自己。','一句問候可以是關心，不能當成對方已改變決定。'],
+    space:['需要一些空間','對方希望有一點空間，現在先暫停追問，尊重對方的步調。','想知道何時會有答覆很自然。你仍然可以先安排自己的生活。','暫停邀約和追問。若有約好再談的時間，就留到那時。','若沒有約定，先等對方主動表示願意再談。'],
+    first:['還沒開口邀請','如果你還沒開口，也沒有收到拒絕，可以先提一次簡單的邀請。','開口之前，先想想自己希望的是聊聊近況，還是確認彼此的關係。','如果雙方都自在，可以問「這週有空一起吃個午餐嗎？」','讓對方自由回答。沒有回覆就先停下來。'],
+    vague:['尚未敲定時間','目前還沒約好時間。先照自己的行程安排，不必為一句「改天」一直留空。','你可能期待對方多說一點，尤其想知道這次約不成，還會不會有下一次。','若你已提過邀請，就讓對方決定是否另提時間。','對方如果提出日期，再看看你是否方便。'],
     silent:['訊息未獲回應','若上次訊息仍沒有回音，先暫停追問。','沒有回覆只能說明這次對話停住了。忙碌、猶豫或不想繼續都有可能。','先照原本的計畫過自己的生活，不用補發訊息測試對方。','若日後對方自行回覆，再看有沒有回到原本的問題。'],
     solo:['多由你主動','若每次都靠你開口，先把下一次安排留給對方。','願意接話和自己發起聯絡，能看出的是兩種不同的投入。','暫時不用再找新話題。把原本預留的時間排給自己的事。','看看對方是否也會提起你們聊過的事。若一直沒有，也不用無限期等下去。'],
     invited:['收到見面邀請','先想想，就算這次只是吃頓飯，你還想去嗎？','對方開口約你，能確定的是想見面。想不想恢復以前的關係，還需要說清楚。','如果想去，可以先問「這次想單純吃飯，還是有事情想談？」再決定要不要赴約。','如果見面會讓你有壓力，可以婉拒，或先用訊息談。'],
@@ -78,9 +83,11 @@ var Insight = (function () {
     family:['家人與生活安排','先分清你們兩人的期待和家人的意見。','家人有自己的顧慮。要留意的是，彼此能不能說出想自己做主的部分。','各自先想好一項很難讓步的生活安排。','若雙方都願意談，再比較哪些地方還能協調。']
   };
   const eventRules = [
-    ['invited',/(?:他|她|對方|前任)(?:主動|又|剛剛|突然)?(?:邀請我|約我)(?:一起)?(?:見面|吃飯|喝|出去|看|聚)/],
-    ['confirmed',/(?:約好|約定好|敲定|確定要見面|說好.{0,8}(?:見面|吃飯|約會)|排好.{0,6}(?:約會|見面))/],
-    ['silent',/已讀[不沒]回|不讀不回|不回(我|訊息|消息)|沒[有再]*回(覆|應|我|訊息|消息|音|$)|未回覆|失聯|斷聯|沒有下文|沒下文|消失了/],
+    ['first',/(?:我|自己)(?:還|一直|從來)?(?:沒(?:有)?|未)(?:主動)?(?:問過[他她]|約過|開口邀|提過邀請)/],
+    ['vague',/(?:有空|改天|下次|有機會)(?:我們)?再(?:約|看看|說)|還沒(?:有)?(?:定下?|敲定)時間/],
+    ['invited',/(?:他|她|對方|前任)(?:主動|又|剛剛|突然|昨晚)?(?:邀請我|約我)(?:一起)?(?:見面|吃飯|喝|出去|看|聚|$)/],
+    ['confirmed',/(?:(?:答應|同意|確定了|說可以約).{0,12}(?:見面|約會|吃飯|邀約|邀請|喝咖啡|看電影|一起出去)|約好|約定好|敲定|確定要見面|說好.{0,8}(?:見面|吃飯|約會)|排好.{0,6}(?:約會|見面))/],
+    ['silent',/沒(?:有)?收到(?:任何)?(?:回覆|回應|回音)|已讀[不沒]回|不讀不回|不回(我|訊息|消息)|沒[有再]*回(覆|應|我|訊息|消息|音|$)|未回覆|失聯|斷聯|沒有下文|沒下文|消失了/],
     ['replied',/(?:回我了|回了我|回覆了|回訊息了|已回覆|終於回了|(?:他|她|對方|終於|已經|有).{0,5}(?:回我|回覆我|回訊息)|恢復(?:了)?聯絡|重新聯絡上)/],
     ['solo',/(?:總|都)[是由]*我.{0,5}(主動|先|約|找|安排|開口)|只有我.{0,5}(主動|先|約|找|安排|開口)|我一直主動|從[不沒].{0,2}主動|不主動|單方面/],
     ['reschedule',/(?:他|她|對方|主動|自己|後來|又).{0,6}(?:另約|改約|改成|另外提|另[一個找]+時間|提議改)|改約(?:到|在|週|星期|明天|下週)/],
@@ -96,43 +103,65 @@ var Insight = (function () {
     const found=rules.find(rule=>rule[1].test(text));
     return found ? found[0] : '';
   }
-  // Resolve changes to a plan in time order. A question or a hypothetical
-  // invitation is not evidence that either person has agreed.
+  // Keep guesses and negated statements out of both kinds of evidence.
+  function hypothetical(part) {
+    return /如果|假如|假設|要是|萬一|擔心|很怕|害怕|我怕|怕被|可能會|會不會|是不是|能不能|要不要|該不該|是否|可不可以|嗎[」』]?$/.test(part);
+  }
   function recentEvent(text) {
-    let event='', time=0, latest=-1;
-    for(const part of text.split(/[，,。；、！？?\n]|(?=後來|但|今天|昨天|現在|結果|接著|剛剛)/)) {
+    let event='', time=0, latest=-1, offered=false;
+    const clauses=text.split(/[，,。；、！？?\n]|(?=後來|但|結果|接著)/);
+    const parts=clauses.filter(clause=>!hypothetical(clause)).flatMap(clause=>
+      // 「答應今天見面」is one fact, 「昨天沒回今天回我了」contains two.
+      clause.replace(/(答應|約好|改約|說好|同意)(?:了)?(?:今天|昨天|現在|剛剛)/g,'$1')
+        .split(/(?=今天|昨天|現在|剛剛)/));
+    for(const part of parts) {
       if(!part) continue;
       if(/今天|剛剛|現在|剛才/.test(part)) time=2;
       else if(/昨天|昨晚|昨日/.test(part)) time=1;
       else if(/以前|之前|上週|前天|上次/.test(part)) time=0;
-      if(time<latest || /如果|假如|要是|萬一|擔心|會不會|能不能|要不要|是否|嗎$/.test(part)) continue;
-      const facts=part.replace(/(?:沒有|並非|不是|並未|沒|從未|不曾|還沒)(?:已讀不回|不回我|沒回我|不讀不回|取消|爽約|冷戰|吵架|改約|約好|確定要見面|恢復聯絡)/g,'');
+      if(time<latest) continue;
+      const facts=part.replace(/(?:沒有|並非|不是|並未|沒|從未|不曾|還沒|不願|尚未|未)(?:說過?|真的)?(?:已讀不回|不回我|沒回我|不讀不回|取消|爽約|冷戰|吵架|改約|約好|約定好|答應|同意|敲定|確定要見面|恢復聯絡|邀請我|約我)/g,'');
       let found=matchRule(facts,eventRules);
-      if(['invited','reschedule'].includes(event) && /(?:我|雙方|我們)(?:也|都|已經)?(?:答應了|同意了|說好|確認了)/.test(facts)) found='confirmed';
-      if(found==='chat' && ['confirmed','reschedule','invited','replied'].includes(event)) continue;
-      if(found) {event=found; latest=time;}
+      if(/我(?:主動|有|又)?(?:約|邀請)[他她]|我約對方/.test(facts)) offered=true;
+      if(offered && /(?:他|她|對方)(?:也|已經)?(?:答應了|同意了|說好|確認了)/.test(facts)) found='confirmed';
+      if(['invited','reschedule'].includes(event) || found==='invited') {
+        if(/(?:我|雙方|我們)(?:也|都|已經)?(?:答應了|同意了|說好|確認了)/.test(facts)) found='confirmed';
+      }
+      if(['chat','busy','replied'].includes(found) && ['confirmed','reschedule','invited','replied'].includes(event)) continue;
+      if(found) {event=found; latest=time; offered=false;}
     }
     return event;
   }
-  function reportedStop(text) {
-    return text.split(/[，。？！；、\n]/).some(clause=>{
-      const facts=clause.replace(/(?:沒有|沒|並未|從未|不曾)(?:說(?:過)?|要求|叫我)?(?:不想再聯絡|不要再聯絡|別再找我|只想當朋友|拒絕我|封鎖我)/g,'').replace(/沒(?:有)?(?:被)?(?:拒絕|封鎖)|不曾拒絕|沒說不想聯絡|不想被拒絕|要不要|該不該|能不能|可不可以/g,'');
-      const stated=/已經|說過|明確|要求|告訴我|叫我|拒絕了|封鎖了|[她他方]說/.test(facts);
-      if(!stated && /很怕|害怕|擔心|如果|會不會|是不是|怕被|可能會|萬一|假如|會.{0,4}嗎|只把我當朋友嗎/.test(facts)) return false;
-      return /封鎖|拉黑|不[要願想再].{0,3}(再聯[絡繫]|被打擾|再見面)|(?:別再|不要再|不想再)(?:找|約|打擾|糾纏|傳訊|接觸|來往|見|打電話|聊|聯[絡繫])|拒絕了|已[經被]*拒絕|被拒絕|拒絕我|說.{0,3}不喜歡我|只[能想願]?當朋友|只[想能]?做朋友|只把我當朋友|不想跟我交往|不想聯[絡繫]|請勿聯[絡繫]|不想見我|不要聯[絡繫]|勿擾/.test(facts);
-    });
+  // Later small talk cannot undo an explicit boundary. A refusal to date
+  // must never be presented as a request to cut off all contact.
+  const limits=[
+    ['stop',/封鎖|拉黑|不[要願想再].{0,3}(?:再聯[絡繫]|被打擾)|(?:別再|不要再|不想再)(?:找|打擾|糾纏|傳訊|接觸|來往|打電話|聊|聯[絡繫])|(?:不想|不要|請勿|停止|別)(?:再)?(?:跟|和)?[他她我你妳]?聯[絡繫]|勿擾/],
+    ['space',/(?:想要?|希望|需要|讓我|讓他|讓她|說要)(?:先|自己|一個人|一點|一些|些)?(?:冷靜|靜一靜|靜靜|獨處|空間|時間和空間)|給(?:我|他|她|對方)(?:點|一些|一點|些)?空間|先別聯[絡繫]/],
+    ['friends',/(?:只(?:能|想|願意|願)?|還是|先)(?:(?:跟|和)[我你妳]|繼續)?(?:做|當)朋友|只把[我你妳]當(?:成|作)?朋友|只想維持朋友/],
+    ['declined',/拒絕了|已[經被]*拒絕|被拒絕|拒絕我|說.{0,3}不喜歡我|(?:不想|不願意|不考慮|不打算|不想再)(?:跟我|和我|跟你|和你)?(?:交往|約會|見面|談戀愛|復合)|不想見我|(?:別再|不要再|不想再)(?:約|見)/]
+  ];
+  function isBoundary(event) {
+    return limits.some(([key])=>event===key);
+  }
+  function reportedBoundary(text) {
+    const facts=[];
+    for(const part of text.split(/[，,。？！；、?\n]|(?=但|後來)/)) {
+      if(hypothetical(part) || /^(?:我想|我要|我需要|我希望|我只想|我不想|我拒絕)|不想被拒絕|(?:沒有|沒|並未|從未|不曾|並非|不是|還沒|未曾)(?:有)?(?:被|說|表示|要求|叫我|拒絕|封鎖|只|不想)|不只想|不只是|不想只|不想再當朋友/.test(part)) continue;
+      facts.push(part);
+    }
+    return matchRule(facts.join('。'),limits);
   }
   function context(stage,input={}) {
     if(typeof input==='string') input={question:input};
     const question=(input.question||'').trim();
     const background=(input.background||'').trim();
-    const text=background+'。'+question;
+    const text=(background+'。'+question).replace(/[\s「」『』“”]/g,'');
     const direct=question.split(/[，。！；\n]/).reverse().map(t=>matchRule(t,intentRules)).find(Boolean);
     const manual=Object.prototype.hasOwnProperty.call(lenses,input.focus) ? input.focus : '';
     const focus=manual || direct || stages[stage].focus;
     const situation=recentEvent(text);
     const correction=input.event==='none'?'':Object.prototype.hasOwnProperty.call(events,input.event)?input.event:situation;
-    const event=reportedStop(text)?'stop':correction;
+    const event=correction==='stop'?'stop':reportedBoundary(text)||correction;
     return {stage,question:question||topics[stage][1],focus,event,
       label:[topics[stage][0],lenses[focus][0],event && events[event][0]].filter(Boolean).join(' · '),
       fallback:!!question&&!manual&&!direct&&!event&&!topics.some(t=>t[1]===question)};
@@ -164,8 +193,19 @@ var Insight = (function () {
     const signal=moon?'月亮正位提醒你，資訊還不夠時，先別替對方下結論。':profile(draw[1])[3];
     const bridge=draw[0].card.id==='swords-9'&&!draw[0].reversed&&b.code==='A'?
       '擔心被拒絕時，容易只聽見讓自己失望的那句話。留意對方接著做了什麼。':interactions[a.code][movement.indexOf(b.code)];
-    if(ctx.event==='stop' && moon) return '對方已表明不想再聯絡，請尊重這個決定，停止聯絡。\n月亮正位提醒你，即使還不清楚原因，也不用再追問。';
-    if(ctx.event==='stop') return '只用過去的互動來想一想。'+signal+'\n即使當時曾感到親近，現在仍以對方明確表達的意願為準。';
+    if(isBoundary(ctx.event)) {
+      const answer={
+        stop:'對方已要求停止聯絡，即使有些話還沒說完，也請留在自己這裡。',
+        friends:'「只想當朋友」說明對方願意維持的關係。即使對方還會關心你，也別把那份關心解讀成交往的承諾。',
+        declined:'這次得到的答案是拒絕。對方之後仍有禮貌地回覆，和願意交往是兩件事。',
+        space:'需要空間表示現在不希望被催促。這句話沒說明以後會怎麼發展，不用猜一個期限。'
+      };
+      const reminder=moon?'月亮正位象徵不確定感。即使你還不清楚原因，也可以先相信對方說出口的決定。':
+        b.label+'提到「'+b.text+'」，這只是理解互動的一種角度，不能代替對方的答覆。';
+      return answer[ctx.event]+'\n'+reminder;
+    }
+    if(ctx.event==='vague') return '「改天再約」還沒有定下日期。能確定的是這次沒有約成，至於原因，光靠這句話還看不出來。\n'+signal;
+    if(ctx.event==='first') return '你還沒開口，現在沒有對方的答覆可以判斷。'+a.label+'提醒你留意「'+a.text+'」。等有了實際回應，再看對方怎麼說。';
     if(ctx.event==='confirmed') return '見面時，除了談自己的近況，也可以留意對方會不會接著問下去。\n'+signal;
     if(['silent','solo','cancel'].includes(ctx.event)) {
       const boundary={
@@ -207,7 +247,12 @@ var Insight = (function () {
   function tensionReading(draw,cards,ctx) {
     const link=cards[2], block=cards[3];
     const example=profile(draw[2])[3];
-    if(ctx.event==='stop') return '回頭看這段關係，'+link.label+'能幫你辨認「'+link.text+'」這一面。\n在「'+block.text+'」這件事上，你當時付出了多少？回顧是為了了解自己，不需要再向對方求證。';
+    if(isBoundary(ctx.event)) {
+      const obstacle=draw[3].card.id==='swords-8' && !draw[3].reversed
+        ? '寶劍八正位常讓人想到「我已經沒有選擇了」。你無法替對方決定心意，仍然能選擇怎麼安排自己的生活。'
+        : block.label+'提醒你回想「'+block.text+'」的時候，自己有沒有把所有責任都攬在身上。';
+      return link.label+'談到「'+link.text+'」。這可能是你曾經珍惜的部分。\n'+obstacle;
+    }
     const threshold=[
       ctx.event==='confirmed'?'即使約好見面，兩人對這次見面的期待仍可能不同。':'例如聊天很投緣，對要不要單獨約會卻可能有不同想法。',
       '相處久了，默契有時會變成「你應該知道」。留意誰在為此多費心。',
@@ -235,7 +280,20 @@ var Insight = (function () {
   }
   function blindReading(draw,ctx) {
     const block=draw[3];
-    if(ctx.event==='stop') return {title:'哪些回憶容易讓你動搖？',body:'只用這段回憶來理解自己，不必再聯絡對方。\n'+profile(block)[4],near:-1};
+    if(isBoundary(ctx.event)) {
+      const example={
+        friends:'即使對方還記得你的生日，這份用心在朋友之間也很常見。先照對方說的「朋友」來理解這份關心。',
+        declined:'對方婉拒後仍會道晚安，這句話可以只是一聲問候。你不需要為它重新安排自己的計畫。',
+        space:'對方偶爾上線，只代表當下開了那個程式，無法從中判斷對方準備好談了沒。',
+        stop:'回想起以前的好，難免會有想再說幾句的衝動。可以把想念寫下來，讓它留在自己的筆記裡。'
+      };
+      const thought={
+        A:'急著做點什麼時，先等一晚再決定。',B:'過去的體貼值得珍惜，也要留意現在的界線。',
+        C:'試著把對方說過的話和自己的解讀分兩欄寫。',S:'可以暫時把手機放遠，給自己一點安靜的時間。',
+        F:'不安時很容易把一個小細節當成答案。',R:'心情好轉，不一定表示兩人對關係有了新共識。'
+      };
+      return {title:'哪個細節容易讓你多想？',body:thought[read(block).code]+'\n'+example[ctx.event],near:-1};
+    }
     if(block.card.id==='pentacles-10'&&block.reversed) {
       const near=draw.slice(0,3).findIndex(d=>d.card.id==='pentacles-A'&&!d.reversed);
       const now=near<0?'':ctx.event==='confirmed'?'錢幣王牌對應到你們已經敲定的見面。':[
@@ -256,7 +314,7 @@ var Insight = (function () {
   }
   function outlook(cards,ctx) {
     const link=cards[2], end=cards[4];
-    if(ctx.event==='stop') return '在這段關係裡，「'+end.text+'」只是牌面提出的可能。對方已表達的意願比這個推測更重要。\n接下來可以把注意力放回自己的作息和支持你的人。';
+    if(isBoundary(ctx.event)) return '在這段關係裡，「'+end.text+'」只是牌面提出的可能。對方已表達的意願比這個推測更重要。\n接下來可以把注意力放回自己的作息和支持你的人。';
     const shift=warm(link)&&pause(end)?'即使相處有愉快的一面，'+end.label+'仍提醒你留意「'+end.text+'」的可能。':
       pause(link)&&warm(end)?'「'+end.text+'」是可能的轉機，前提是原本的困難有了新的處理方式。':
       end.label+'提醒你留意「'+end.text+'」這個變化。';
@@ -288,7 +346,7 @@ var Insight = (function () {
     if(kind==='progress' && ctx.stage===0 && mixed && warm(b)) {
       lead='可以先看對方會不會和你一起安排見面。即使很聊得來，現在還不適合直接認定雙方想交往。';
     }
-    if(ctx.event==='stop') return {answer:event[1],steps:event.slice(3)};
+    if(isBoundary(ctx.event)) return {answer:event[1],steps:event.slice(3)};
     if(event) {
       const avoid=['silent','solo','cancel'].includes(ctx.event);
       const priority=avoid||kind==='initiate'&&['chat','conflict'].includes(ctx.event);
@@ -310,14 +368,15 @@ var Insight = (function () {
         lead=event[1]+(ctx.stage===2?'答應見面不代表答應復合。':'你可以先問清楚安排，再決定要不要去。');
         steps=event.slice(3);
       }
+      if(['first','vague'].includes(ctx.event)) {lead=event[1]; steps=event.slice(3);}
       if(ctx.event==='reschedule' && kind==='initiate') lead='對方已經另提時間的話，直接確認自己是否方便就好，不必額外安排第二次邀請。';
     } else if(pause(b)&&['progress','confess','initiate'].includes(kind)) {
       steps=['先看對方有沒有清楚說過需要一點時間。若有，就讓對方自己決定何時回應。','若對方拒絕，或之前的訊息一直沒有回覆，就停在這裡。'];
     }
-    const evidence=mixed?'相處時可以很親近，碰到壓力時還是可能退開。':
-      pause(link)&&warm(end)?'要讓情況好轉，得先處理現在相處的困難。':
-      warm(link)&&warm(end)?'這份默契能不能持續，可以看彼此是否都願意為下一步出力。':
-      pause(link)&&pause(end)?'若一直用同樣的方式相處，壓力可能會累積。':'先對照最近的互動，看看哪些地方真的符合。';
+    const evidence=mixed?'即使有這份默契，'+end.label+'仍提醒你留意「'+end.text+'」。先看遇到壓力時，雙方能不能把困難說清楚。':
+      pause(link)&&warm(end)?end.label+'帶來另一種可能「'+end.text+'」。先看原本讓你們為難的地方，有沒有出現實際改變。':
+      warm(link)&&warm(end)?end.label+'把重點放在「'+end.text+'」。留意兩人是否都願意為下一步出力。':
+      pause(link)&&pause(end)?'若相處方式一直沒變，'+end.label+'提醒你留意「'+end.text+'」帶來的壓力。':end.label+'則讓你留意「'+end.text+'」。先看這兩件事最近有沒有一起發生。';
     return {answer:lead+'\n'+link.label+'指向「'+link.text+'」。'+evidence,steps};
   }
   function plan(draw,stage,input) {
@@ -334,13 +393,13 @@ var Insight = (function () {
     const story={cards,answer,gap,topic,pair,tension,check:blind.body,direction};
     const cite=(...chosen)=>chosen.map(d=>d.label).join(' × ');
     const challenge=blind.near<0?block.label+' · 關係中的挑戰':cite(cards[blind.near],block);
-    const stopped=ctx.event==='stop';
-    const self=stopped?'想到「'+a.text+'」時，你最捨不得的是一起經歷過的事，還是原本期待的將來？\n'+event[2]:
+    const stopped=isBoundary(ctx.event);
+    const self=stopped?profile(draw[0])[2]+'\n'+event[2]:
       scene.self+profile(draw[0])[2]+(event?'\n'+event[2]:'');
     const rows=[
-      ['先說結論',answer,ctx.event==='stop'?'以當事人的答覆為準':ctx.label+' · '+cite(link,end)],
+      ['先說結論',answer,stopped?'以當事人的答覆為準':ctx.label+' · '+cite(link,end)],
       ['你在意的是什麼？',self,a.label+' · 你的感受'],
-      ['怎麼看懂對方的回應？',pair,cite(a,b)],
+      ['怎麼看懂對方的回應？',pair,stopped?b.label+' · 對方的回應':cite(a,b)],
       [stopped?'回頭看，什麼讓你放不下？':scene.link+'，哪裡容易卡住？',tension,cite(link,block)],
       [blind.title,blind.body,challenge],
       [stopped?'接下來，怎麼照顧自己？':scene.future,direction,cite(link,end)],
@@ -349,5 +408,5 @@ var Insight = (function () {
     return {story,rows,ctx};
   }
   function story(draw,stage,input) { return plan(draw,stage,input).story; }
-  return {topics,read,story,plan,context,events:Object.entries(events).map(([key,v])=>[key,v[0]]),focuses:Object.entries(lenses).map(([key,v])=>[key,v[0]])};
+  return {topics,read,story,plan,context,isBoundary,events:Object.entries(events).map(([key,v])=>[key,v[0]]),focuses:Object.entries(lenses).map(([key,v])=>[key,v[0]])};
 })();

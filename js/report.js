@@ -79,7 +79,7 @@ var RelationshipReport = (function () {
         '出生時間不足，這一節改看雙方行星互動。'+a.whatWorks.body[0],placement(comparison.a,'你')+'。'+placement(comparison.b,'對方'));
       add('彼此靠近的原因',a.attraction.body.join(' '),evidence(a.attraction));
       add('從哪裡開始容易誤會？',a.conflictPattern.body[0],evidence(a.conflictPattern));
-      var synthesis = plan.ctx.event==='stop' ? ['即使合盤顯示彼此有吸引力，也不會改變已表達的意願。請尊重對方的決定。',s.cards[3].label] : cross(s,a);
+      var synthesis = Insight.isBoundary(plan.ctx.event) ? ['即使合盤顯示彼此有吸引力，也不會改變已表達的意願。請尊重對方的決定。',s.cards[3].label] : cross(s,a);
       add('合盤與牌面放在一起看',synthesis[0],synthesis[1]);
       add('接下來三個月',windows===null?'時序資料未能載入，本次不推算日期。':windows.length?
         windows.slice(0,3).map(function(p){return p.date+' 附近｜'+p.title+'。'+p.meaning;}).join('\n'):

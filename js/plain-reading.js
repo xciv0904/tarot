@@ -263,7 +263,7 @@ var PlainReading=(function(){
       ['你一直重複同樣的練習，最近卻很難看出自己進步在哪裡。','每天都在練習，卻可能一直重複同一個錯誤。','拿最近的一次練習請人指出一個能改善的地方，下次只改這一點。']],
     'pentacles-9':[
       ['過去累積的經驗或存款，讓你現在更有餘裕自己做選擇。','習慣靠自己完成所有事，容易連休息也排在最後。','在本週行事曆上保留一段只留給自己的時間，先不答應其他邀請。'],
-      ['你想自己決定接下來的生活，還有一些條件得配合別人。','一項看似穩定的成果，可能很依賴某個人或一筆固定收入。','列出目前最依賴的一項資源，寫下一個暫時用不到它時的替代辦法。']],
+      ['你想自己決定接下來的生活，還有一些條件得配合別人。','看似穩定的安排，可能很依賴某個人。對方一臨時有事，原來的計畫就得重排。','列出目前最依賴的一項資源，寫下一個暫時用不到它時的替代辦法。']],
     'pentacles-10':[
       ['你正在想一個長期安排，也把家人的需要和現有資源考慮進去。','只看到長期目標，還沒談清楚日常的時間和費用由誰負擔。','列出維持這個安排每月需要的時間與開銷，和有關的人核對。'],
       ['談到長遠的安排，你和家人可能有不同的優先順序。','為了符合家人的期待，你可能把自己的選擇一直往後放。','分兩欄寫下家人希望的安排和你想過的日子，選一項差異先談。']],
@@ -284,25 +284,127 @@ var PlainReading=(function(){
     const [present,obstacle,action]=examples[d.card.id][d.reversed?1:0];
     return {present,obstacle,action};
   }
-  function situation(draw,cat) {
-    const [now,block,advice]=draw;
-    const cues=draw.map(tarotPractice);
-    let lead,action,lines;
-    if(cat==='career') {
-      lead='先把眼前能改變的工作條件，和需要換環境才能解決的問題分開。';
-      action='挑出本週最花時間的一件事，和同事確認有哪些工作能重新分配。';
-      lines=['回看最近一週，你有沒有機會'+cues[0]+'？','如果你很難'+cues[1]+'，這可能就是目前卡住的地方。','決定之前，試著'+cues[2]+'。'];
-      if(block.card.id==='swords-8'&&!block.reversed)lines[1]='把工作上明確的限制和你擔心的結果分開，找一件可以向同事確認的事。';
-    } else {
-      lead=block.card.id==='m7' && block.reversed
-        ? '先把一件不急的事往後排，留一段不被打斷的時間給自己。'
-        : polishSentence(cues[1]);
-      const suggestion=advice.card.id==='pentacles-A' && !advice.reversed
-        ? '牌上的手托著一枚錢幣，象徵手邊已有可以用的資源。就算今天只有半小時，也能先開始，不用等到一整天都有空。'
-        : polishSentence(cues[2]);
-      lines=[everyday(now).present,everyday(block).obstacle,suggestion];
-      action=everyday(advice).action;
+  // Reuse the existing card practice and examples. The question only
+  // selects the setting for the example, never a card or its orientation.
+  const settings={
+    care:{
+      label:'照顧家人',match:/照顧(?:家人|爸|媽|父|母|長輩|小孩|孩子|親人|病人)|照護|照料|陪病|長照|照顧.*(?:生病|住院)|帶小孩/,
+      share:'例如，家人原本說好輪流照顧，最後大部分時段都由你接手。',
+      switch:'才剛躺下就得起身幫忙，零碎的空檔很難讓你真正休息。',
+      begin:'今天先和家人確認一段能安心交班的時間。例如「今晚七點到七點半，你能接手照顧，讓我休息一下嗎？」',
+      rest:'把今天可以晚點做的家事挪到明天。等有人接手照顧時，先讓自己休息。',
+      team:'列出這週最吃力的兩個照顧時段，問一位能幫忙的人可以固定接手哪一段。',
+      check:'記下昨晚幾次被打斷休息的原因，先找出一件今晚可以請人幫忙或提早準備的事。',
+      order:'把明天的照顧安排分成必須準時、可以延後、能請人協助三類，先確認誰能接手。'
+    },
+    study:{
+      label:'讀書與考試',match:/準備考|考試|備考|國考|學測|會考|證照|讀書|念書|唸書|複習|溫習|課業|考研|期[中末]考|論文/,
+      share:'例如，原本說好分頭整理考題，最後只剩你在找答案。',
+      switch:'讀了幾頁就換科目，等你再回到原來那一章，又得花時間把思路接回來。',
+      begin:'從最近一次練習挑一題答錯的題目。今天先遮住答案重做一次，再用自己的話寫出錯在哪一步。',
+      rest:'今晚先訂一個停止複習的時間。睡前把明天要看的第一題圈起來，就把書收好。',
+      team:'把卡住的解題步驟圈起來，請同學或老師示範一次，再自己重新做一遍。',
+      check:'合上課本，試著講出一個考試重點。把講不清楚的地方標出來，只回頭複習那一段。',
+      order:'把考試範圍分成會做、常錯、還沒讀三欄。今天先從常錯的一欄挑一題。'
+    },
+    work:{
+      label:'工作與安排',match:/工作|加班|上班|主管|同事|職場|專案|開會|交件|業績|接案|客戶|轉職|離職/,
+      share:'例如，原本要一起做的簡報，最後連同事負責的部分也要你收尾。',
+      switch:'報告寫到一半就切去回訊息，每次回來都要重新找進度。',
+      begin:'選出今天最需要交付的一份工作，先做出能給同事確認的第一版，例如一頁簡報大綱。',
+      rest:'下班前挑一件沒有急迫期限的工作，和負責人確認能否改到明天，今晚留一段休息時間。',
+      team:'把手上的工作和期限列給主管或合作夥伴看，確認哪一項可以分給別人。',
+      check:'找出最容易重做的一項工作，先向對方確認交付內容和截止時間，再動手。',
+      order:'列出今天要交付的工作，圈出會影響同事進度的那一項，先做完再切換。'
+    },
+    love:{
+      label:'感情與相處',match:/戀情|感情|曖昧|交往|復合|分手|伴侶|男友|女友|另一半|約會|已讀不回|喜歡的人|告白|聯絡|回訊息/,
+      share:'例如，每次見面都由你安排，對方很少自己提出時間。',
+      switch:'一邊忙自己的事，一邊等訊息，注意力很容易一直被手機帶走。',
+      begin:'先把今晚的一段時間留給自己，去散步或做一件喜歡的事，回來再看訊息。',
+      rest:'先把聊天視窗關起來，留一晚休息，心情平穩後再決定怎麼回應。',
+      team:'想想最近兩次相處，各是誰先開口、誰安排時間。把你希望對方也能分擔的事寫下來。',
+      check:'把對方實際說過的話和你的猜測分兩欄寫下來。做決定時先看第一欄。',
+      order:'把已經約好的行程寫進日曆，其他時間照自己的計畫過，先別為還沒確定的邀約空下整天。'
     }
+  };
+  // A choice belongs to one draw only. It never becomes part of the saved question.
+  const choices=new WeakMap();
+  function settingFor(question,choice) {
+    if(choice==='general') return null;
+    if(Object.prototype.hasOwnProperty.call(settings,choice)) return settings[choice];
+    // If several areas are competing, don't guess which one should win.
+    const matches=Object.values(settings).filter(item=>item.match.test(question||''));
+    return matches.length===1 ? matches[0] : null;
+  }
+
+  // Each pair follows the upright and reversed practice in tarotPractice.
+  // Only the broad response is shared. The actual advice stays card-specific.
+  const approaches={
+    major:['begin check','begin check','check check','begin rest','order check','team begin','check team','order order','rest begin','rest team','order order','check team','check order','rest check','order team','check rest','check begin','begin begin','check check','begin rest','check rest','order order'],
+    wands:['begin check','check begin','team check','team order','team team','check check','team team','begin order','rest team','rest team','begin begin','begin rest','begin rest','team team'],
+    cups:['begin rest','team team','team rest','check begin','rest begin','check check','check begin','rest check','order check','team team','begin team','begin check','rest team','rest rest'],
+    swords:['check check','check order','rest begin','rest rest','check team','order check','check order','check begin','check check','rest begin','check rest','check check','team team','check check'],
+    pentacles:['begin check','order order','team team','order rest','team check','team team','order check','begin check','rest check','order team','begin order','begin order','rest team','order check']
+  };
+  function approach(d) {
+    const card=d.card;
+    const rank=card.arcana==='major'?+card.id.slice(1):RANKS.findIndex(r=>r.r===card.num);
+    return approaches[card.suit||'major'][rank].split(' ')[d.reversed?1:0];
+  }
+  function thread(now,block,advice,scene) {
+    const current=approach(now), friction=approach(block), step=approach(advice);
+    if(current==='team' && friction==='order') {
+      if(now.reversed && block.reversed && step==='begin') {
+        if(scene===settings.care) return '如果照顧的責任都落到你身上，休息就會一再被打斷。今天先找人接手一小段時間。';
+        if(scene===settings.study) return '若你花太多時間幫大家整理資料，先把自己的複習時間留住，從一道錯題開始。';
+        if(scene===settings.work) return '如果一直替別人收尾，自己的進度就會落後。今天先留一段完整的時間做出第一版。';
+        if(scene===settings.love) return '如果一直是你在安排見面，等回覆也會打亂生活。今天可以先照自己的計畫走。';
+        return '如果你習慣替別人收尾，自己的事就容易一再被打斷。今天先留一段時間給自己。';
+      }
+      if(!block.reversed) return '要把共同的事做好，先說好哪件事最重要，才不會兩邊都忙、進度卻對不上。';
+      return now.reversed?'如果兩個人的事都落在你身上，自己的計畫就很容易一再被打斷。':'願意一起做是一個開始，接下來要談的是彼此能留出多少時間。';
+    }
+    if(current==='begin' && friction==='rest' && step!=='team') return '你可能很想趁現在往前走，但一直靠意志力硬撐，反而容易半途停下來。';
+    if(current==='rest' && step==='begin') return '想重新開始，又還需要休息，可以把第一步縮小到今天做完還有餘力的程度。';
+    if(current==='begin' && step==='rest') return '想抓住機會和需要喘口氣可以同時成立。先留點力氣，之後才有辦法繼續。';
+    if(friction==='team' && step==='begin') return '如果合作還沒談妥，可以先做自己能決定的部分，把需要兩人同意的事留到談好之後。';
+    if(friction==='check' && step==='begin' && scene===settings.love) return '越想弄懂對方的心意，就越容易反覆猜測。今天先做一件不必等對方答覆的事。';
+    if(friction==='check' && step==='begin') return '有些問題要試過才知道。先做一次成本低、隨時能停的小嘗試，就能看清楚還缺什麼。';
+    if(friction==='begin' && step==='check') return '急著動手時最容易漏掉條件。先弄清楚哪一步一旦做錯最難重來。';
+    if(friction==='rest' && step==='team') return '如果光靠自己已經很吃力，先找出哪一部分可以交給別人。';
+    const reason={
+      begin:'如果遲遲找不到開始的時機，',
+      rest:'如果最近做一點事就覺得累，',
+      team:'如果進度常常要等別人配合，',
+      check:'如果最費心的是來回猜測，',
+      order:'如果同時要顧的事太多，'
+    }[friction];
+    return reason+{
+      begin:'先挑今天就能開始、做完看得見結果的一小步。',
+      rest:'今天先減少一件消耗心力的事，讓自己有空喘口氣。',
+      team:'先分清楚哪些事可以自己做主，哪些事需要有人一起配合。',
+      check:'先確認一個能幫你做決定的細節，再看要不要繼續。',
+      order:'先排出事情的先後，讓最重要的一件事有足夠的時間。'
+    }[step];
+  }
+  function situation(draw,cat,question,choice) {
+    const [now,block,advice]=draw;
+    const scene=cat==='career'?settings.work:settingFor(question,choice);
+    const step=approach(advice);
+    const lead=thread(now,block,advice,scene);
+    let present=everyday(now).present, obstacle=everyday(block).obstacle;
+    if(scene && now.card.id==='cups-2' && now.reversed) present='聖杯二象徵互相配合。逆位時，原本的分工可能失去平衡。'+scene.share;
+    if(scene && block.card.id==='m7' && block.reversed) obstacle='戰車逆位提醒你，注意力可能被好幾件事拉著走。'+scene.switch;
+    if(scene===settings.study && block.card.id==='pentacles-9' && block.reversed) obstacle='如果複習都靠別人整理好的筆記，遇到沒看過的題型，就容易不知道從哪一步開始。';
+    let suggestion=polishSentence(tarotPractice(advice));
+    if(advice.card.id==='pentacles-A' && !advice.reversed) {
+      suggestion='牌上的手托著一枚錢幣，象徵手邊已有可以用的資源。即使只有半小時，也能先安排一件做得到的事。';
+      if(scene===settings.care) suggestion='錢幣王牌象徵能實際用上的幫助。把「有空幫忙」變成一段約好的交班時間，你才有機會安心休息。';
+    }
+    if(scene===settings.love && advice.card.id==='m19' && !advice.reversed) suggestion='太陽正位讓你想起，除了等待感情的答案，生活裡也有讓你感到快樂的事。';
+    const lines=[present,obstacle,suggestion];
+    const action=scene?scene[step]:everyday(advice).action;
     return {lead,focus:draw.map((d,i)=>({label:d.pos.zh+' · '+Insight.read(d).label,text:lines[i]})),action};
   }
   function meaning(d,cat) {
@@ -312,11 +414,11 @@ var PlainReading=(function(){
     var value=line?line[d.reversed?1:0]:(d.reversed?d.card.revZh:d.card.upZh);
     return value.replace(/[。！]+$/,'');
   }
-  function build(draw,cat,sub,spread,question,focusAreas) {
+  function build(draw,cat,sub,spread,question,focusAreas,choice) {
     if(!draw.length || !next[cat] || spread==='yesno' || spread==='fork' || sub==='dc-ab')return null;
     const goal=cat==='career' && (!sub||sub==='career-timing') && careerGoal(question,focusAreas);
     if (spread==='three-issue' && draw.length===3 &&
-        !sub && !goal && (cat==='general'||cat==='career'))return situation(draw,cat);
+        !goal && ((cat==='general' && (!sub||sub==='priority-focus')) || (cat==='career' && !sub)))return situation(draw,cat,question,choice);
     var plan=(READING_QUESTION_PLANS[cat]||{})[sub];
     var main=draw.find(function(d){return posRole(d.pos.zh)===(plan?plan[2]:'present');})||draw[0];
     var lead=questions[sub]||'';
@@ -351,12 +453,18 @@ var PlainReading=(function(){
     return {lead:lead, focus:focus,action:action};
   }
   function panel() {
-    var s=build(state.drawn,state.category,state.subtopic,state.spread,state.question||'',state.wizFocusSel.career);
+    var s=build(state.drawn,state.category,state.subtopic,state.spread,state.question||'',state.wizFocusSel.career,choices.get(state.picked));
     if(!s)return '';
-    return '<section class="mdx box"><small>本次重點</small><h3>'+esc(s.lead)+'</h3>'+
+    const self=state.category==='general' && state.spread==='three-issue' && (!state.subtopic||state.subtopic==='priority-focus');
+    const setting=self && settingFor(state.question,choices.get(state.picked));
+    return '<section class="mdx box"><small>本次重點'+(setting?'　／　'+setting.label:'')+'</small><h3>'+esc(s.lead)+'</h3>'+
       s.focus.map(function(item){return '<strong>'+esc(item.label)+'</strong><p>'+esc(item.text)+'</p>';}).join('')+
       '<strong>可以先做的事</strong><p>'+esc(s.action)+'</p>'+
       (state.category==='health'||state.category==='wealth'?'<div class="note">僅供反思，無法作為診斷或投資依據。</div>':'')+'</section>';
   }
-  return {panel:panel,build:build};
+  return {panel,build,
+    settings:Object.entries(settings).map(([key,item])=>[key,item.label]),
+    settingLabel:(question,choice)=>settingFor(question,choice)?.label||'一般生活',
+    choose:(picked,choice)=>choices.set(picked,choice)
+  };
 })();

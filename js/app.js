@@ -3125,6 +3125,10 @@ function renderWizard(spreads, isTarot) {
     h += row('問題', state.question ? esc(state.question) : chosenQuestion ? esc(chosenQuestion.zh) : '<span style="color:rgba(240,233,216,.62)">（未填寫，將以通用方式解讀）</span>');
     const goal=activeCareerGoal();
     if(goal) h += row('解讀重點',goal.label);
+    else if(typeof Studio !== 'undefined') {
+      const context = Studio.wizardContext();
+      if(context) h += row('解讀情境',esc(context));
+    }
     h += '</div>';
     h += wizBtns(true, true, '開始抽牌 →', 'startReading()');
   }
@@ -5094,7 +5098,8 @@ function startReading() {
   var data = state.deck === 'tarot' ? TAROT : LENORMAND;
   state.drawn = [];
   // A reshuffle belongs to the same question and private Studio draft.
-  if (state.phase === 'picking' && state.deck === 'tarot' && state.spread === 'relationship') state.picked.length = 0;
+  if (state.phase === 'picking' && state.deck === 'tarot' &&
+      (state.spread === 'relationship' || (state.category === 'general' && state.spread === 'three-issue'))) state.picked.length = 0;
   else state.picked = [];
   state.phase = 'focus';
   render();
