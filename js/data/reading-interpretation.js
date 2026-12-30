@@ -311,6 +311,74 @@ var LENORMAND_QUESTION_PAIR_MEANINGS = {
   '15-24': { quality:'關心與主導要分開確認：對方照顧你時，是否仍尊重你的拒絕與選擇。' }
 };
 
+// Free-form love questions use the nine-box positions. A person or a past
+// influence cannot vote for a positive outcome, or supply a calendar date.
+function lenormandLoveBoxNote(d) {
+  const n = d.card.n;
+  if (n === 28 || n === 29) return '這張人物牌可以代表你或你在意的人。它無法告訴你下一個對象的性別，或誰會先表態。';
+  if (d.pos.zh.startsWith('過去')) {
+    if (n === 3) return '回想過去有沒有因為距離或作息不同，讓兩個人很難碰面。';
+    if (n === 12) return '以前等回覆時，你會不會反覆琢磨對方說過的某一句話？';
+    if (n === 26) return '回想上次在意一個人時，有哪些事你一直想知道，卻沒有機會問清楚？';
+  }
+  if (d.pos.zh === '心中所想' && n === 9) return '你可能期待有人主動邀你見面。這個位置說的是期待，還不能當成已經收到邀請。';
+  if (d.pos.zh === '潛藏因素' && n === 33) return '一次明確的回應可能比反覆猜測更有用。例如，對方有沒有說出哪天方便見面？';
+  if (d.pos.zh === '發展的結果' && n === 23) return '老鼠象徵一點一滴的消耗。反覆猜測可能會磨掉期待，但這張牌不代表感情會失敗。';
+  if (n === 5) return '樹需要時間扎根。兩個人也可能從偶爾聊天到固定見面，慢慢建立信任。';
+  if (n === 6) return '雲代表還有變數。即使第一次聊得來，也還不知道會不會有第二次見面。';
+  return LENORMAND_QUESTION_MEANINGS[n].quality + '。';
+}
+
+function buildLenormandLoveBox(drawn, question) {
+  const q = (question || '').replace(/\s/g,'');
+  const ctx = typeof Insight === 'undefined' ? {} : Insight.context(0, {question:q});
+  const timing = ctx.focus === 'timing' || /何時|什[麼么]時候|哪時|幾時|多久|幾月|哪個月|哪一天|時機|(?:開始|出現|到來|交往|脫單|緣[分份]|桃花)的?時間|(?:今年|明年|這個月|近期).*(?:桃花|脫單|緣[分份]|交往)/.test(q);
+  const newLove = /下一段|桃花|緣[分份]|脫單|遇到|遇見|新戀情/.test(q);
+  const future = drawn[5].card.n, result = drawn[8].card.n;
+  const outcome = LENORMAND_QUESTION_MEANINGS[result];
+  const caution = outcome.kind === 'check';
+  let answer, action;
+  if (timing) {
+    const pace = {
+      1:'可能先有消息或邀約，之後還要看兩人是否願意持續來往。',
+      5:newLove ? '下一段感情比較像日久生情。' : '彼此可能需要多相處幾次，關係才會慢慢有進展。',
+      8:'如果原本的互動已經停下來，先看彼此是否還想繼續。',
+      21:'目前可能得先解決見面或聯絡上的困難，進展才會比較明顯。',
+      25:'等雙方都說清楚想要的關係，才比較能確認是否開始交往。'
+    }[future];
+    answer = '目前看不出確切月份。' + (pace || (caution ?
+      '先看相處時遇到的困難能不能解決，才比較好判斷進度。' :
+      '可以先留意，一次聊得來的經驗會不會變成固定的來往。'));
+  } else {
+    answer = {
+      feelings:'光靠牌面無法知道對方喜不喜歡你。可以先看對方會不會主動延續你們的話題。',
+      trust:'這副牌無法證明對方有所隱瞞。先把你確實看到的事和自己的猜測分開。',
+      reunion:'能不能復合，要看兩人是否都願意重新開始，以及當初分開的原因有沒有改變。',
+      wait:'如果一直只有你在等，先把時間留給自己的安排，再看對方是否也願意投入。'
+    }[ctx.focus] || (caution ? '先放慢腳步，看看讓你為難的事有沒有改善。' : '先看彼此有沒有把說過的事做到，再決定要不要更進一步。');
+  }
+  if (result === 23 && !timing && ctx.focus === 'progress') answer = '如果每次互動後都要花很久猜對方的意思，這段相處可能會讓你愈來愈累。';
+  if (timing && newLove && drawn[1].card.n === 9) {
+    action = '「花束」讓人想到邀約。遇到聊得來的人，可以從共同興趣開口，例如「你也想去看這個展嗎？」接著看對方會不會也主動找時間、約下一次見面。';
+  } else if (timing && future === 5) {
+    action = '留意下一次見面是怎麼約成的。兩個人都願意找時間、商量地點，比單靠一個人安排更能看出進展。';
+  } else {
+    action = outcome.observe + '。';
+  }
+  // A known response takes priority over any invitation suggested by a card.
+  if (ctx.event && Insight.isBoundary(ctx.event)) {
+    answer = '對方已經說明自己的意願。牌面無法替對方決定何時會改變心意。';
+    action = ctx.event === 'stop' ? '停止聯絡，也不要請朋友代為傳話。' : '尊重對方的答覆，先停止追問。把時間留給你自己的安排。';
+  } else if (['silent','cancel','solo','vague'].includes(ctx.event)) {
+    answer = '目前還看不出雙方都願意往前走。先看對方接下來有沒有主動回應。';
+    action = '這次先不用再追問或補發邀約，照原定計畫過自己的生活。';
+  }
+  const evidence = [2,5,8].map(i => ({
+    name:drawn[i].card.nameZh, image:drawn[i].card.img, position:drawn[i].pos.zh, text:lenormandLoveBoxNote(drawn[i])
+  }));
+  return {answer, evidence, action};
+}
+
 function lenormandQuestionTopic(subtopicKey) {
   return subtopicKey === 'partner-profile' ? 'appearance' : (subtopicKey === 'marriage-longterm' ? 'quality' : '');
 }

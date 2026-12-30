@@ -129,6 +129,52 @@ assert.equal(new Set([...situations,...obstacles,...actions]).size,468);
 console.log('312 three-card cases passed');
 `,c);
 
+// Free-form Lenormand questions must use the positions, not a majority vote.
+vm.runInContext(`
+{
+  const before={...state};
+  const grid=(ns,question)=>{
+    const drawn=ns.map((n,i)=>({card:LENORMAND.find(card=>card.n===n),pos:LENORMAND_SPREADS.box9.positions[i],flipped:true}));
+    Object.assign(state,{category:'love',deck:'lenormand',spread:'box9',subtopic:'',phase:'result',question,drawn});
+    return overallReading();
+  };
+  const ids=[4,9,6,18,29,5,24,33,23];
+  const q='我想知道下一段感情的開始時間';
+  const text=grid(ids,q);
+  assert.match(text,/^目前看不出確切月份。下一段感情比較像日久生情/);
+  assert.match(text,/雲・未來的影響[\\s\\S]*樹・未來[\\s\\S]*老鼠・發展的結果/);
+  assert.doesNotMatch(text,/偏順利|趁氣氛|其餘的牌|損失與耗損|答應交往|必然/);
+  assert(renderLoveBoxReading().includes('日久生情'));
+  assert(cardPosText(state.drawn[4],false).includes('人物牌'));
+  assert.doesNotMatch(cardPosText(state.drawn[5],false),/健康/);
+  assert.match(grid(ids,'什麼時候會遇見下一段緣分？'),/日久生情/);
+  assert.doesNotMatch(grid(ids,'他喜歡我嗎？'),/月份|日久生情/);
+  assert.match(grid(ids,'他說不要再聯絡，何時能復合？'),/停止聯絡/);
+  assert.doesNotMatch(grid(ids,'他已讀不回，還要等多久？'),/一起約好|日久生情/);
+  // Same nine cards, with the tree in the past and the dog in the future.
+  const swap=grid([4,9,6,5,29,18,24,33,23],q);
+  assert.doesNotMatch(swap,/日久生情|樹・未來/);
+  assert.match(swap,/狗・未來/);
+  const quick=grid([4,9,6,18,29,1,24,33,25],q);
+  assert.match(quick,/先有消息或邀約/);
+  assert.doesNotMatch(quick,/老鼠|樹・未來|磨掉期待/);
+  for(let i=0;i<36;i++) {
+    const result=grid(ids.map(n=>(n+i-1)%36+1),q);
+    assert.doesNotMatch(result,/undefined|NaN|偏順利/);
+    for(const k of [2,5,8]) assert(result.includes(state.drawn[k].card.nameZh+'・'+state.drawn[k].pos.zh));
+    for(const d of state.drawn) assert(cardPosText(d,false).length>5);
+  }
+  state.subtopic='partner-profile';
+  assert(!isFreeLoveBox());
+  assert(overallReading().includes(buildPlannedQuestionReading('love',state.subtopic,state.drawn,posRole).primaryAnswer));
+  state.subtopic='';
+  state.category='career';
+  assert(!isFreeLoveBox());
+  Object.assign(state,before);
+  console.log('Lenormand love box timing, position swaps, contact boundaries, 36 rotations and named-question routing passed');
+}
+`,c);
+
 // Test the actual five roles. Do not count an altered citation as a different reading.
 vm.runInContext(`
 {

@@ -2104,6 +2104,20 @@ function grandPanel() {
 }
 
 /* ---- 九宮格交叉解讀 ---- */
+function isFreeLoveBox() {
+  return state.deck === 'lenormand' && state.category === 'love' && !state.subtopic &&
+    state.spread === 'box9' && state.drawn.length === 9;
+}
+
+function renderLoveBoxReading() {
+  const box = buildLenormandLoveBox(state.drawn, state.question);
+  return '<section class="mdx love-box-reading"><h3>' + esc(box.answer) + '</h3>' +
+    '<p>從九宮格右欄的三張牌，看接下來可能的發展。</p>' +
+    box.evidence.map(e => '<div class="box-evidence"><div aria-hidden="true">' + cardImgHtml(e.image, e.name, true) +
+      '</div><div><strong>' + esc(e.name) + '　·　' + esc(e.position) + '</strong><p>' + esc(e.text) + '</p></div></div>').join('') +
+    '<div class="box-action"><strong>可以先做的事</strong><p>' + esc(box.action) + '</p></div></section>';
+}
+
 function box9Panel() {
   var c = state.drawn.map(function (d) { return d.card; });
   if (c.length !== 9) return '';
@@ -3436,7 +3450,8 @@ function renderReading() {
     } else {
       h += '<div style="font:500 11px \'Noto Sans TC\',sans-serif;letter-spacing:.1em;color:#e6cd9a;text-transform:uppercase">✦ 整副牌的走向 Overall Reading</div>';
     }
-    if (overallOpen) h += '<div style="font:400 13px \'Noto Sans TC\',sans-serif;color:#f0e9d8;margin-top:8px;line-height:1.9;text-align:justify">' + esc(overallReading()) + '</div>';
+    if (isFreeLoveBox()) h += renderLoveBoxReading();
+    else if (overallOpen) h += '<div style="font:400 13px \'Noto Sans TC\',sans-serif;color:#f0e9d8;margin-top:8px;line-height:1.9;text-align:justify">' + esc(overallReading()) + '</div>';
     h += '</div>';
     if (state.category === 'love' && state.subtopic) {
       var loveSubDef = (SUBTOPICS.love || []).filter(function (s) { return s.key === state.subtopic; })[0];
@@ -3519,7 +3534,7 @@ function renderReading() {
       h += grandPanel();
     }
     var questionTopic = namedQuestion;
-    if (!isTarot && state.spread === 'box9' && !questionTopic) {
+    if (!isTarot && state.spread === 'box9' && !questionTopic && !isFreeLoveBox()) {
       h += box9Panel();
     }
     if (!isTarot && state.drawn.length >= 2 && state.spread !== 'grand' && state.spread !== 'box9' && !questionTopic) {
@@ -3557,7 +3572,7 @@ function renderReading() {
       h += '</div>';
       h += '<div style="font:600 14px \'Noto Serif TC\',serif;color:#f0e9d8;margin-top:4px">' + esc(c.nameZh) + ' <span style="font:italic 11px \'EB Garamond\',serif;color:rgba(240,233,216,.5)">' + esc(c.nameEn) + '</span></div>';
       h += '</summary>';
-      if (!questionTopic) h += '<div style="font:italic 10px \'EB Garamond\',serif;color:rgba(240,233,216,.62);margin-top:1px">' + esc(meaningEn) + '</div>';
+      if (!questionTopic && !isFreeLoveBox()) h += '<div style="font:italic 10px \'EB Garamond\',serif;color:rgba(240,233,216,.62);margin-top:1px">' + esc(meaningEn) + '</div>';
       var positionText = cardPosText(d, isTarot);
       h += '<div style="font:400 14px var(--font-sans);color:var(--text);margin-top:10px;line-height:1.85">' + esc(positionText) + '</div>';
       const careerTiming = isTarot && state.subtopic === 'career-timing';
@@ -3760,6 +3775,7 @@ function activeCareerGoal() {
   }
 }
 function cardPosText(d, isTarot) {
+  if (!isTarot && isFreeLoveBox()) return lenormandLoveBoxNote(d);
   var plannedText = projectedQuestionCardText(d,state.category,state.subtopic,posRole(d.pos.zh),activeCareerGoal());
   if (plannedText) return polishSentence(plannedText);
   var questionTopic = !isTarot && state.category === 'love' ? lenormandQuestionTopic(state.subtopic) : '';
@@ -3845,6 +3861,7 @@ var REMINDER_TEMPLATES = {
   generic: '把牌義對照目前發生的事，只保留能驗證的部分。',
 };
 function cardCoreMeaning(d, isTarot) {
+  if (!isTarot && isFreeLoveBox()) return '';
   var planned = questionProjection(d,state.category,state.subtopic,activeCareerGoal());
   if (planned) return polishSentence(isTarot && state.subtopic === 'career-timing' ? planned.facets.core : planned.answer);
   var topic = !isTarot && state.category === 'love' ? lenormandQuestionTopic(state.subtopic) : '';
@@ -3856,6 +3873,7 @@ function cardCoreMeaning(d, isTarot) {
   return polishSentence(meaningZh);
 }
 function cardBlindSpot(d, isTarot) {
+  if (!isTarot && isFreeLoveBox()) return '';
   if (isTarot && state.subtopic === 'career-timing') return '';
   var projection = questionProjection(d,state.category,state.subtopic,activeCareerGoal());
   if (projection) return polishSentence('本題需要核對：' + projection.condition);
@@ -3867,6 +3885,7 @@ function cardBlindSpot(d, isTarot) {
   return polishSentence((BLIND_SPOT_TEMPLATES[role] || BLIND_SPOT_TEMPLATES.generic).replace('{kw}', kw));
 }
 function cardAction(d, isTarot) {
+  if (!isTarot && isFreeLoveBox()) return '';
   var projection = questionProjection(d,state.category,state.subtopic,activeCareerGoal());
   if (projection) return polishSentence(projection.action);
   var questionTopic = !isTarot && state.category === 'love' ? lenormandQuestionTopic(state.subtopic) : '';
@@ -3877,6 +3896,7 @@ function cardAction(d, isTarot) {
   return polishSentence((ACTION_TEMPLATES[role] || ACTION_TEMPLATES.generic).replace('{kw}', kw));
 }
 function cardReminder(d, isTarot) {
+  if (!isTarot && isFreeLoveBox()) return '';
   if (isTarot && state.subtopic === 'career-timing') return '';
   if ((READING_QUESTION_PLANS[state.category] || {})[state.subtopic]) return '這是本題需要核對的方向，請以實際資訊與行動確認。';
   var topic = !isTarot && state.category === 'love' ? lenormandQuestionTopic(state.subtopic) : '';
@@ -4999,6 +5019,10 @@ function overallReading() {
   var isTarot = state.deck === 'tarot';
   var drawn = state.drawn;
   if (!drawn.length) return '';
+  if (isFreeLoveBox()) {
+    const box = buildLenormandLoveBox(drawn, state.question);
+    return [box.answer, ...box.evidence.map(e => '【' + e.name + '・' + e.position + '】' + e.text), box.action].join('\n');
+  }
   var planned = buildPlannedQuestionReading(state.category,state.subtopic,drawn,posRole,activeCareerGoal());
   if (planned) return polishSentence(planned.primaryAnswer + (planned.action ? '下一步：' + planned.action : ''));
   var questionTopic = !isTarot && state.category === 'love' ? lenormandQuestionTopic(state.subtopic) : '';
@@ -5532,16 +5556,18 @@ function copyForAI() {
     var c = d.card;
     var orient = isTarot ? (d.reversed ? '逆位 Reversed' : '正位 Upright') : '';
     lines.push(d.pos.zh + '（' + d.pos.en + '）：' + c.nameZh + ' ' + c.nameEn + (orient ? '，' + orient : ''));
-    lines.push('　核心訊息：' + cardCoreMeaning(d, isTarot));
+    const core = cardCoreMeaning(d, isTarot);
+    if (core) lines.push('　核心訊息：' + core);
     lines.push('　目前狀態：' + cardPosText(d, isTarot));
     const blindSpot = cardBlindSpot(d, isTarot);
     if (blindSpot) lines.push('　可能的盲點：' + blindSpot);
-    lines.push('　建議採取的行動：' + cardAction(d, isTarot));
+    const action = cardAction(d, isTarot);
+    if (action) lines.push('　建議採取的行動：' + action);
     const reminder = cardReminder(d, isTarot);
     if (reminder) lines.push('　一句提醒：' + reminder);
   });
   lines.push('');
-  if (!isTarot && state.drawn.length >= 2) {
+  if (!isTarot && state.drawn.length >= 2 && !isFreeLoveBox()) {
     lines.push('組牌解讀：' + lenPairs(state.drawn).map(function (p2) { return p2.label + '＝' + p2.text; }).join('；'));
   }
   lines.push('初步綜合解讀：' + overallReading());
@@ -6150,7 +6176,7 @@ function renderHistory() {
       if (dt.overall) {
         h += '<div style="border:1px solid rgba(201,169,110,.4);border-radius:10px;padding:15px 17px;background:rgba(201,169,110,.09);margin-top:18px">';
         h += '<div style="font:500 11px \'Noto Sans TC\',sans-serif;letter-spacing:.1em;color:#e6cd9a;text-transform:uppercase">✦ 綜合解讀 Overall Reading</div>';
-        h += '<div style="font:400 13px \'Noto Sans TC\',sans-serif;color:#f0e9d8;margin-top:8px;line-height:1.9;text-align:justify">' + esc(dt.overall) + '</div>';
+        h += '<div style="font:400 13px \'Noto Sans TC\',sans-serif;color:#f0e9d8;margin-top:8px;line-height:1.9;white-space:pre-line">' + esc(dt.overall) + '</div>';
         h += '</div>';
       }
       h += renderHistorySubtopic(dt.subtopic);
