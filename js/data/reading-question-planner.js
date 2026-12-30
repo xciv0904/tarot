@@ -196,7 +196,7 @@ function questionCardFacets(d, category) {
     // reversal to a check on this card's own proposed mechanism.
     f.constraint=!!d.reversed || /阻礙|受困|焦慮|衝突|失落|困頓|結束/.test(f.context);
     f.support=!f.constraint && /合作|支持|成果|穩定|信任|成功/.test(f.context);
-    if(d.reversed) f.gate+='；先確認原本的做法是否卡住或做得過頭';
+    if(d.reversed) f.gate=tarotPractice(d);
   }
   return f;
 }
@@ -487,7 +487,7 @@ function questionProjection(d,category,key,goal) {
     };
     if(answers[key])answer=answers[key];
   }
-  var condition=category==='health'?f.daily:(category==='wealth'?f.money:f.gate);
+  var condition=category==='health'?f.daily:(category==='wealth'?f.money:category==='study'?f.learning.split('；')[0]:f.gate);
   var action=p[3]+'；這張牌特別要確認：'+condition+'。';
   return {answer:answer,action:action,condition:condition,facets:f,type:type};
 }

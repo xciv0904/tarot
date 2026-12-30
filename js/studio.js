@@ -168,13 +168,10 @@ var Studio = (function () {
     }
     return records.get(draw);
   }
-  function panel() {
-    const rec=recordForDraw(), rows=rec.rows, ctx=Insight.context(rec.stage,rec.input);
-    const next=rows.at(-1);
-    return '<section class="mdx box"><small>免費摘要　／　'+esc(ctx.label)+'</small><h3>'+esc(ctx.question)+'</h3>'+
-      '<p>'+esc(rows[0].body.split('\n')[0])+'</p><strong>'+esc(rows[2].title)+'</strong><p>'+esc(rows[2].body.split('\n')[0])+'</p>'+
-      '<div class="source">'+esc(rows[2].basis)+'</div>'+
-      '<strong>可以先做的事</strong><p>'+esc(next.body.split('\n')[0])+'</p>'+
+  function panel(guide) {
+    const rec=recordForDraw(), rows=rec.rows, next=rows.at(-1);
+    return '<section class="mdx box love-box-reading"><small>免費摘要　／　'+esc(guide.title)+'</small><h3>'+esc(rec.input.question||Insight.context(rec.stage,rec.input).question)+'</h3>'+
+      renderGuide(guide)+'<div class="source">'+esc(rows[2].basis)+'</div>'+
       '<div class="more-reading"><strong>'+(rec.full?'雙人合盤已完成':'用這組牌再看深一點')+'</strong><p>'+
         esc(rec.full?next.title:rows[5].title)+'</p>'+
         link('personal','閱讀 '+rows.length+' 章'+(rec.full?'雙人報告':'塔羅報告')+'　→','primary')+
@@ -378,7 +375,7 @@ var Studio = (function () {
   }
   function refreshSummary() {
     var old=document.querySelector('#summary-panel .mdx.box');
-    if(old && isRelationship()) old.outerHTML=panel();
+    if(old && isRelationship()) render();
   }
   function focusForm() {
     const stage=document.getElementById('md-stage');
@@ -396,6 +393,7 @@ var Studio = (function () {
     current={...current,stage,input,rows,savedId:null};
     history.replaceState(null,'','#personal');
     records.set(current.draw,current);
+    if(current.draw===state.drawn) state.question=input.question;
     paint(current);
     refreshSummary();
   }
@@ -493,5 +491,5 @@ var Studio = (function () {
     window.addEventListener('hashchange',route);
     window.addEventListener('DOMContentLoaded',route);
   }
-  return {feedback,rate,respond,copyRating,jump,focusForm,wizardContext,selfHint,startSelf,save,removeSaved,clearSaved,resetDraft,home:home,hint:hint,quick:quick,start:start,hide:hide,isRelationship:isRelationship,panel:panel,submit:submit,change:change,rebuild:rebuild,route:route,download:download};
+  return {feedback,rate,respond,copyRating,jump,focusForm,wizardContext,selfHint,startSelf,save,removeSaved,clearSaved,resetDraft,home:home,hint:hint,quick:quick,start:start,hide:hide,isRelationship:isRelationship,recordForDraw,panel:panel,submit:submit,change:change,rebuild:rebuild,route:route,download:download};
 })();

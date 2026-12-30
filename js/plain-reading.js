@@ -452,18 +452,10 @@ var PlainReading=(function(){
     if(obstacle && obstacle.card.id==='swords-8'&&!obstacle.reversed&&cat==='general')action='把「不能做」的理由寫下來，挑一個今天就能向別人求證的限制。';
     return {lead:lead, focus:focus,action:action};
   }
-  function panel() {
-    var s=build(state.drawn,state.category,state.subtopic,state.spread,state.question||'',state.wizFocusSel.career,choices.get(state.picked));
-    if(!s)return '';
-    const self=state.category==='general' && state.spread==='three-issue' && (!state.subtopic||state.subtopic==='priority-focus');
-    const setting=self && settingFor(state.question,choices.get(state.picked));
-    return '<section class="mdx box"><small>本次重點'+(setting?'　／　'+setting.label:'')+'</small><h3>'+esc(s.lead)+'</h3>'+
-      s.focus.map(function(item){return '<strong>'+esc(item.label)+'</strong><p>'+esc(item.text)+'</p>';}).join('')+
-      '<strong>可以先做的事</strong><p>'+esc(s.action)+'</p>'+
-      (state.category==='health'||state.category==='wealth'?'<div class="note">僅供反思，無法作為診斷或投資依據。</div>':'')+
-      (typeof Studio!=='undefined'?Studio.feedback('塔羅摘要'):'')+'</section>';
+  function current() {
+    return build(state.drawn,state.category,state.subtopic,state.spread,state.question||'',state.wizFocusSel.career,choices.get(state.picked));
   }
-  return {panel,build,
+  return {current,build,headline:key=>questions[key],example:d=>everyday(d).present,obstacle:d=>everyday(d).obstacle,
     settings:Object.entries(settings).map(([key,item])=>[key,item.label]),
     settingLabel:(question,choice)=>settingFor(question,choice)?.label||'一般生活',
     choose:(picked,choice)=>choices.set(picked,choice)

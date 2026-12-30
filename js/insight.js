@@ -50,7 +50,7 @@ var Insight = (function () {
   const intentRules = [
     ['trust',/信任|劈腿|外遇|有別人|第三者|欺騙|騙我|出軌|小三|隱瞞/],
     ['wait',/放[手棄下]|值得.{0,5}等|繼續等|該等|再等|還要等|等下去|繼續投入|要不要分|該分手|該離開|要繼續嗎|還要繼續/],
-    ['timing',/何時|多久|幾月|什麼時候|哪一天/],
+    ['timing',/何時|多久|幾月|什麼時候|哪一天|時間點|時機|幾時|哪時|哪個月|(?:開始|出現|到來|緣[分份]|交往|脫單)的?時間/],
     ['confess',/告白|表白|表達心意|說出心意|說喜歡/],
     ['reunion',/復合|複合|挽回|回來嗎|回頭嗎|重新開始|重新聯[絡繫]|再在一起|回頭/],
     ['commitment',/婚|承諾|長[期久]|未來規[劃畫]|同居|穩定交往|見家長/],
@@ -346,7 +346,15 @@ var Insight = (function () {
     if(kind==='progress' && ctx.stage===0 && mixed && warm(b)) {
       lead='可以先看對方會不會和你一起安排見面。即使很聊得來，現在還不適合直接認定雙方想交往。';
     }
+    if(!event && kind==='commitment' && /不考慮結婚|不想結婚/.test(ctx.question)) {
+      lead='對方目前沒有結婚的打算，先想清楚這是否符合你對未來的期待。';
+      steps=['如果結婚對你很重要，可以說明自己的想法，同時尊重對方的選擇。','想想即使對方的想法不變，你是否也願意繼續這段關係。'];
+    }
     if(isBoundary(ctx.event)) return {answer:event[1],steps:event.slice(3)};
+    if(!event && kind==='timing' && /下一段|桃花|脫單|緣[份分]|遇到|遇見/.test(ctx.question)) {
+      lead='牌面看不出確切月份。'+(warm(end)?'可以留意和你保持聯絡、也願意約下一次見面的人。':'先從有機會反覆碰面的場合認識人，暫時不用急著確認關係。');
+      steps=['找一個你本來就喜歡、能固定參加的活動。','遇到聊得來的人，再看看彼此會不會主動延續話題。'];
+    }
     if(event) {
       const avoid=['silent','solo','cancel'].includes(ctx.event);
       const priority=avoid||kind==='initiate'&&['chat','conflict'].includes(ctx.event);
@@ -408,5 +416,5 @@ var Insight = (function () {
     return {story,rows,ctx};
   }
   function story(draw,stage,input) { return plan(draw,stage,input).story; }
-  return {topics,read,story,plan,context,isBoundary,events:Object.entries(events).map(([key,v])=>[key,v[0]]),focuses:Object.entries(lenses).map(([key,v])=>[key,v[0]])};
+  return {topics,read,story,plan,context,isBoundary,eventAdvice:key=>events[key].slice(1,4),events:Object.entries(events).map(([key,v])=>[key,v[0]]),focuses:Object.entries(lenses).map(([key,v])=>[key,v[0]])};
 })();

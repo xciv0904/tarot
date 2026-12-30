@@ -129,6 +129,73 @@ assert.equal(new Set([...situations,...obstacles,...actions]).size,468);
 console.log('312 three-card cases passed');
 `,c);
 
+// Exercise the same guide that the live result, copy and history consume.
+vm.runInContext(String.raw`
+{
+  const before={...state};
+  function ask(category,spread,question,ids,subtopic='') {
+    const tarot=typeof ids[0]==='string';
+    const deck=tarot?'tarot':'lenormand';
+    const positions=questionDrawPositions((tarot?TAROT_SPREADS:LENORMAND_SPREADS)[spread].positions,category,subtopic,deck);
+    assert.equal(positions.length,ids.length);
+    const drawn=ids.map((id,i)=>({
+      pos:positions[i],flipped:true,reversed:tarot&&id.endsWith('!'),
+      card:tarot?TAROT.find(d=>d.id===id.replace('!','')):LENORMAND.find(d=>d.n===id)
+    }));
+    Object.assign(state,{category,spread,deck,subtopic,question,drawn,gtSig:29,phase:'result',readingMode:'cards'});
+    const guide=currentReading();
+    assert(overallReading().includes(guide.lead));
+    assert(renderReading().includes(esc(guide.lead)));
+    return guide;
+  }
+  const q='我是否應該接受這份工作？';
+  const ids=['m19','m3','m6','m16','m15','swords-10'];
+  for(let n=0;n<64;n++) {
+    const hand=[0,1,2].map(i=>ids[i+((n>>i)&1)*3]+((n>>(i+3))&1?'!':''));
+    const g=ask('decision','yesno',q,hand);
+    assert(g.lead.startsWith(yesNoVerdict(state.drawn).label));
+    assert(!/偏向「是」.*偏向「否」|偏向「否」.*偏向「是」/.test(g.lead));
+  }
+  assert.match(ask('decision','yesno',q,ids.slice(3)).lead,/偏向「否」/);
+  const options='留在原公司還是轉職？';
+  const a=ask('decision','fork',options,['m0',...ids]);
+  const b=ask('decision','fork',options,['m0',...ids.slice(3),...ids.slice(0,3)]);
+  assert.notEqual(a.lead,b.lead);
+  assert.match(a.focus[2].label,/選項A.*結果.*戀人/);
+  assert.match(b.focus[5].label,/選項B.*結果.*戀人/);
+  assert.match(ask('decision','single',options,['m0']).lead,/沒有分別/);
+  const deck=Array.from({length:36},(_,i)=>i+1);
+  const grand=ask('general','grand','我最近該注意什麼？',deck);
+  assert.equal(grand.focus.length,3);
+  state.gtSig=1;
+  assert.deepEqual(currentReading().focus.map(f=>f.label.split(' · ')[1]),[LENORMAND[1].nameZh,LENORMAND[9].nameZh]);
+  const money='是否該把所有積蓄投入股票？';
+  for(const [category,question,expect,sub] of [
+    ['health','我可以自己停藥嗎？',/不要自行停藥/,'daily-balance'],
+    ['wealth',money,/生活費/,'risk-approach'],
+    ['love','對方說不要再聯絡，我可以再傳一次嗎？',/停止聯絡/,'crush'],
+    ['general','現在胸痛又喘不過氣，應該停藥嗎？',/緊急醫療/,'']
+  ]) {
+    for(const hand of [ids.slice(0,3),[1,9,25]]) {
+      const g=ask(category,'three-issue',question,hand,sub);
+      assert(g.locked);
+      assert.match(g.lead,expect);
+      assert(!currentSubtopicShareData());
+      assert(!renderReading().includes('name="reading-card-meaning"'));
+      assert.doesNotMatch(overallReading(),/偏向「是」|主動邀約/);
+    }
+  }
+  assert.match(ask('career','line5','面試後何時會有結果？',[1,9,33,5,23]).action,/招募方/);
+  assert.match(ask('study','line5','這次考試何時公布成績？',[1,9,33,5,23]).action,/放榜/);
+  const soon=ask('study','three-issue','明天就要考試。',[2,4,6],'exam-application');
+  const later=ask('study','three-issue','距離考試還有一年。',[2,4,6],'exam-application');
+  assert.notEqual(soon.action,later.action);
+  assert.equal(currentCardDetails(later).typed.action,later.action);
+  Object.assign(state,before);
+  console.log('Shared reading, 64 verdicts, A/B swaps, tableau edges, protective answers and question context passed');
+}
+`,c);
+
 // Free-form Lenormand questions must use the positions, not a majority vote.
 vm.runInContext(`
 {

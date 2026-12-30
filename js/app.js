@@ -1295,6 +1295,7 @@ function wrapCJK(ctx, text, maxW) {
   var lines = [], cur = '';
   for (var k = 0; k < text.length; k++) {
     var ch = text[k];
+    if (ch === '\n') { if(cur)lines.push(cur); cur=''; continue; }
     if (ctx.measureText(cur + ch).width > maxW) { lines.push(cur); cur = ch; }
     else cur += ch;
   }
@@ -1313,21 +1314,12 @@ function rr(ctx, x, y, w, h2, r) {
 
 /* 分享圖只放具體問題的精簡摘要；完整欄位仍保留在「複製給 AI」與歷史紀錄中。 */
 function currentSubtopicShareData() {
-  if (!state.subtopic) return null;
-  var def = plannedQuestionDefinition(state.category,state.subtopic);
+  // The card summary is already on the image. Only add a separate chart interpretation.
+  if (!state.subtopic || state.readingMode!=='combined' || !state.astroResult || currentReading().locked) return null;
+  const def=plannedQuestionDefinition(state.category,state.subtopic);
   if (!def) return null;
-  var cardRes = cardSubtopicReading(state.category, state.subtopic, state.drawn);
-  var astroRes = (state.readingMode === 'combined' && state.astroResult)
-    ? astroCategoryReading(state.category, state.subtopic, state.astroResult, state.astroUnknownTime) : null;
-  var combinedRes = astroRes && astroRes.available
-    ? combinedReading(cardRes, astroRes, state.category, state.subtopic) : null;
-  var result = combinedRes && combinedRes.available ? combinedRes : (cardRes && cardRes.available ? cardRes : astroRes);
-  if (!result || !result.available) return null;
-  return {
-    title: def.zh,
-    conclusion: result.conclusion || '',
-    action: result.action || result.favor || '',
-  };
+  const result=astroCategoryReading(state.category,state.subtopic,state.astroResult,state.astroUnknownTime);
+  return result?.available ? {title:def.zh+' · 星盤補充',conclusion:result.conclusion,action:result.action||result.favor} : null;
 }
 
 /* ================= 通用文字分享圖 =================
@@ -2109,13 +2101,22 @@ function isFreeLoveBox() {
     state.spread === 'box9' && state.drawn.length === 9;
 }
 
+function renderGuide(g) {
+  return '<h3>'+esc(g.lead)+'</h3><p>'+esc(g.reason)+'</p>'+
+    g.focus.map(e=>e.image?'<div class="box-evidence"><div aria-hidden="true"'+(e.reversed?' style="transform:rotate(180deg)"':'')+'>'+
+      cardImgHtml(e.image,e.label,true)+'</div><div><strong>'+esc(e.label)+'</strong><p>'+esc(e.text)+'</p></div></div>':
+      '<strong>'+esc(e.label)+'</strong><p>'+esc(e.text)+'</p>').join('')+
+    (g.caution?'<p class="note">留意　'+esc(g.caution)+'</p>':'')+
+    '<div class="box-action"><strong>可以先做的事</strong><p>'+esc(g.action)+'</p></div>';
+}
+
+function renderReadingSummary(guide) {
+  return '<section class="mdx box love-box-reading"><small>'+esc(guide.title)+'</small>'+renderGuide(guide)+
+    (typeof Studio!=='undefined'?Studio.feedback(state.deck==='tarot'?'塔羅摘要':'雷諾曼摘要'):'')+'</section>';
+}
+
 function renderLoveBoxReading() {
-  const box = buildLenormandLoveBox(state.drawn, state.question);
-  return '<section class="mdx love-box-reading"><h3>' + esc(box.answer) + '</h3>' +
-    '<p>從九宮格右欄的三張牌，看接下來可能的發展。</p>' +
-    box.evidence.map(e => '<div class="box-evidence"><div aria-hidden="true">' + cardImgHtml(e.image, e.name, true) +
-      '</div><div><strong>' + esc(e.name) + '　·　' + esc(e.position) + '</strong><p>' + esc(e.text) + '</p></div></div>').join('') +
-    '<div class="box-action"><strong>可以先做的事</strong><p>' + esc(box.action) + '</p></div></section>';
+  return renderReadingSummary(currentReading());
 }
 
 function box9Panel() {
@@ -2771,7 +2772,12 @@ function selectFollowUpQuestion(id) {
   state.followUpSelected = (state.followUpSelected === id) ? '' : id;
   render();
 }
-function toggleOverallReading() { state.overallOpen = !state.overallOpen; render(); }
+function toggleOverallReading() {
+  state.overallOpen = !state.overallOpen;
+  render();
+  const advanced=document.querySelector('#summary-panel > details');
+  if(advanced) advanced.open=true;
+}
 function toggleFollowUpMore() { state.followUpMoreOpen = !state.followUpMoreOpen; render(); }
 
 /* 確認之後才真的開始新的一輪。目前這份解讀會先被完整快照起來，
@@ -3423,15 +3429,12 @@ function renderReading() {
     // summary panel
     h += '<div id="summary-panel" style="margin-top:28px;border-top:1px solid rgba(201,169,110,.2);padding-top:20px;display:' + (allFlipped() ? 'block' : 'none') + '">';
     h += '<div style="font:500 12px \'Noto Sans TC\',sans-serif;letter-spacing:.1em;color:rgba(240,233,216,.5);text-transform:uppercase;text-align:center">解讀摘要 Reading Summary</div>';
+    const guide=currentReading();
+    h += guide.report ? Studio.panel(guide) : renderReadingSummary(guide);
+    if (!guide.locked) {
+    h += '<details><summary style="color:#e7cb9c;padding:14px 0;cursor:pointer">查看原版牌義與進階分析</summary>';
     var activeSubDef = state.subtopic ? plannedQuestionDefinition(state.category,state.subtopic) : null;
-    var activeCardResult = activeSubDef ? cardSubtopicReading(state.category, state.subtopic, state.drawn) : null;
-    var newStory = typeof Studio !== 'undefined' && Studio.isRelationship();
-    var simple = newStory ? Studio.panel() :
-      (isTarot && typeof PlainReading !== 'undefined' && state.readingMode !== 'combined' ? PlainReading.panel() : '');
-    if (simple) {
-      h += simple;
-      h += '<details><summary style="color:#e7cb9c;padding:14px 0;cursor:pointer">查看原版牌義與進階分析</summary>';
-    }
+    var activeCardResult = activeSubDef ? currentCardDetails(guide) : null;
     if (activeSubDef && activeCardResult && activeCardResult.available) {
       h += renderSubtopicResultPanel(activeSubDef, activeCardResult, '直接回答這個問題');
     }
@@ -3441,22 +3444,19 @@ function renderReading() {
        幾乎一樣的長段落。有直接回答時預設收合，想讀完整敘述再展開。 */
     var hasTyped = !!(activeSubDef && activeCardResult && activeCardResult.available && activeCardResult.typed);
     var overallOpen = hasTyped ? !!state.overallOpen : true;
-    h += '<div style="border:1px solid rgba(201,169,110,.4);border-radius:10px;padding:15px 17px;background:rgba(201,169,110,.09);margin-top:16px">';
     if (hasTyped) {
+    h += '<div style="border:1px solid rgba(201,169,110,.4);border-radius:10px;padding:15px 17px;background:rgba(201,169,110,.09);margin-top:16px">';
       h += '<button type="button" aria-expanded="' + overallOpen + '" onclick="toggleOverallReading()" style="width:100%;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;border:none;padding:0;cursor:pointer;text-align:left">'
         + '<span style="font:500 11px \'Noto Sans TC\',sans-serif;letter-spacing:.1em;color:#e6cd9a;text-transform:uppercase">✦ 整副牌的走向 Overall Reading</span>'
         + '<span style="flex:none;color:#c9a96e;font:500 11px \'Noto Sans TC\',sans-serif;white-space:nowrap">' + (overallOpen ? '▴ 收起' : '▾ 讀完整敘述') + '</span></button>';
       if (!overallOpen) h += '<div style="font:400 10.5px \'Noto Sans TC\',sans-serif;color:rgba(240,233,216,.62);margin-top:4px;line-height:1.7">跟上面同一批內容，換成連續的敘述寫法。</div>';
-    } else {
-      h += '<div style="font:500 11px \'Noto Sans TC\',sans-serif;letter-spacing:.1em;color:#e6cd9a;text-transform:uppercase">✦ 整副牌的走向 Overall Reading</div>';
-    }
-    if (isFreeLoveBox()) h += renderLoveBoxReading();
-    else if (overallOpen) h += '<div style="font:400 13px \'Noto Sans TC\',sans-serif;color:#f0e9d8;margin-top:8px;line-height:1.9;text-align:justify">' + esc(overallReading()) + '</div>';
+      if (overallOpen) h += '<div style="white-space:pre-line;line-height:1.9">'+esc(ReadingGuide.text(guide))+'</div>';
     h += '</div>';
+    }
     if (state.category === 'love' && state.subtopic) {
       var loveSubDef = (SUBTOPICS.love || []).filter(function (s) { return s.key === state.subtopic; })[0];
       if (loveSubDef) {
-        var loveCardRes = cardSubtopicReading('love', state.subtopic, state.drawn);
+        var loveCardRes = activeCardResult;
         if (state.readingMode === 'combined' && state.astroResult) {
           /* combined 模式：依序顯示 A 牌卡具體解讀、B 星盤補充解讀、C 牌卡＋星盤綜合觀察。
              星盤結果現算現用，不寫回 state，也絕不在沒有 state.astroResult 時臨時生成假星盤。 */
@@ -3472,7 +3472,7 @@ function renderReading() {
     } else if (state.category === 'career' && state.subtopic) {
       var careerSubDef = (SUBTOPICS.career || []).filter(function (s) { return s.key === state.subtopic; })[0];
       if (careerSubDef) {
-        var careerCardRes = cardSubtopicReading('career', state.subtopic, state.drawn);
+        var careerCardRes = activeCardResult;
         if (state.readingMode === 'combined' && state.astroResult) {
           /* Phase 2B combined 模式：依序顯示 A 牌卡具體解讀、B 星盤補充解讀、C 綜合觀察。
              career-talent 是 astro-only 子問題，cardSubtopicReading() 對它固定回傳
@@ -3492,7 +3492,7 @@ function renderReading() {
     } else if (state.category === 'family' && state.subtopic) {
       var familySubDef = (SUBTOPICS.family || []).filter(function (s) { return s.key === state.subtopic; })[0];
       if (familySubDef) {
-        var familyCardRes = cardSubtopicReading('family', state.subtopic, state.drawn);
+        var familyCardRes = activeCardResult;
         if (state.readingMode === 'combined' && state.astroResult) {
           var familyAstroRes = astroCategoryReading('family', state.subtopic, state.astroResult, state.astroUnknownTime);
           h += renderAstroSubtopicPanel(familySubDef, familyAstroRes);
@@ -3505,7 +3505,7 @@ function renderReading() {
     } else if (state.category === 'wealth' && state.subtopic) {
       var wealthSubDef = (SUBTOPICS.wealth || []).filter(function (s) { return s.key === state.subtopic; })[0];
       if (wealthSubDef) {
-        var wealthCardRes = cardSubtopicReading('wealth', state.subtopic, state.drawn);
+        var wealthCardRes = activeCardResult;
         if (state.readingMode === 'combined' && state.astroResult) {
           var wealthAstroRes = astroCategoryReading('wealth', state.subtopic, state.astroResult, state.astroUnknownTime);
           h += renderAstroSubtopicPanel(wealthSubDef, wealthAstroRes);
@@ -3518,7 +3518,7 @@ function renderReading() {
     } else if (['health', 'social', 'study', 'general'].indexOf(state.category) !== -1 && state.subtopic) {
       var remainingSubDef = (SUBTOPICS[state.category] || []).filter(function (s) { return s.key === state.subtopic; })[0];
       if (remainingSubDef) {
-        var remainingCardRes = cardSubtopicReading(state.category, state.subtopic, state.drawn);
+        var remainingCardRes = activeCardResult;
         if (state.readingMode === 'combined' && state.astroResult) {
           var remainingAstroRes = astroCategoryReading(state.category, state.subtopic, state.astroResult, state.astroUnknownTime);
           h += renderAstroSubtopicPanel(remainingSubDef, remainingAstroRes);
@@ -3529,7 +3529,6 @@ function renderReading() {
         }
       }
     }
-    if (simple) h += '</details>';
     if (!isTarot && state.spread === 'grand') {
       h += grandPanel();
     }
@@ -3547,7 +3546,6 @@ function renderReading() {
       });
       h += '</div>';
     }
-    if (isTarot && state.spread === 'yesno') h += renderYesNoResult(state.drawn);
     var analysis = analyzeSpread(state.drawn, isTarot);
     if (analysis.length) {
       h += '<div style="border:1px solid rgba(201,169,110,.3);border-radius:10px;padding:15px 17px;background:rgba(255,255,255,.02);margin-top:12px">';
@@ -3598,6 +3596,8 @@ function renderReading() {
     });
     h += '</div>';
     }
+    h += '</details>';
+    }
     h += '</div>';
     /* 延伸問題放在整份解讀的最後。它原本緊接在牌卡下方，也就是使用者還沒讀到
        任何解讀內容之前，就先被問「要不要換一個問題」——順序上說不通，而且
@@ -3625,60 +3625,7 @@ function allFlipped() {
 
 var NEG_TAROT_IDS = ['m12', 'm13', 'm15', 'm16', 'm18', 'swords-3', 'swords-5', 'swords-9', 'swords-10', 'wands-5', 'cups-5', 'pentacles-5'];
 var NEG_LEN_NS = [6, 7, 8, 10, 11, 14, 21, 23, 36];
-var CAT_OPENERS = { love: '在感情上', career: '在事業上', family: '在家庭方面', health: '在健康方面', wealth: '在財運方面', social: '在人際關係上', study: '在學業上', decision: '就這個決定而言', general: '就你目前的整體狀態而言' };
-/* 綜合解讀的結尾建議。原本每個分類只有「正向」「保守」兩句，而且是用 toneIdx 直接
-   索引，導致同一個分類、同一種語氣永遠跳出一模一樣的結尾——連抽十次牌，最後一句
-   都相同，很快就會讓人覺得是罐頭。改成三種語氣各自有三句，再用抽到的牌做雜湊挑句，
-   同一組牌結果仍然穩定可重現，不同組牌則會拿到不同的收尾。 */
-var CAT_ADVICE = {
-  love: {
-    positive: ['趁氣氛正好，把想說的話說出口，別等到需要猜的時候', '現在適合主動一點，你釋出的訊號對方接得到', '維持現在的相處節奏就好，不用刻意加碼證明什麼'],
-    neutral: ['與其反覆猜測，不如找機會問一句你最想知道的事', '先把自己的期待想清楚，再決定要不要說、什麼時候說', '給這件事一個觀察期限，到期再回頭看要不要繼續投入'],
-    challenging: ['先照顧好自己的狀態，不急著要一個答案', '這段時間適合退一步，把力氣留給真的能改變的部分', '別急著解釋或挽回，讓彼此都有喘口氣的空間'],
-  },
-  career: {
-    positive: ['機會就在眼前，主動開口爭取比等人指派有效', '把手上的成果整理出來讓人看見，這是最好的時機', '順著現在的節奏推進，不需要另外開新戰場'],
-    neutral: ['先確認你想要的到底是什麼，再決定要投入哪一邊', '把大目標拆成這個月能做完的小事，跑一輪再看結果', '主動問清楚別人對你的期待，會比自己揣測省很多力氣'],
-    challenging: ['先穩住現在有的，再談下一步要往哪裡走', '這段時間不適合冒進，把基本功補起來比較實在', '遇到卡關先找人談，不要一個人硬扛到底'],
-  },
-  family: {
-    positive: ['趁關係緩和的時候，主動安排一次相處的時間', '你現在的付出家人感受得到，繼續保持就好', '把想講的話趁氣氛好的時候說，會比爭執時說更容易被聽進去'],
-    neutral: ['一次只談一件事，不要把累積多年的帳一起翻出來', '把抱怨換成具體的請求，對方比較知道能怎麼配合', '先分清楚哪些是你的責任、哪些需要一起討論'],
-    challenging: ['先守住自己的底線，再談要不要退讓', '給彼此一點時間消化，不用急著在這幾天分出對錯', '需要距離的時候就保持距離，那不是不孝也不是冷漠'],
-  },
-  health: {
-    positive: ['維持現在的作息就好，不需要另外加強度', '狀態不錯的時候，正適合把好習慣固定下來', '身體有餘裕的時候，安排一次健康檢查會更安心'],
-    neutral: ['把睡眠、飲食和壓力簡單記錄一週，再決定要調整什麼', '小幅度但持續的調整，會比一次大改更容易撐下去', '先找出最影響你精神的那一件事，從那裡開始'],
-    challenging: ['身體在叫你慢下來，休息不是偷懶', '有明顯不舒服就去看醫生，不要靠自己撐或上網查', '先減少一件正在消耗你的事，比多做一件養生的事有用'],
-  },
-  wealth: {
-    positive: ['資源流動順的時候，適合把長期規劃排出來', '現在適合行動，但仍要留一筆動不到的預備金', '把已經看懂的機會做好，不用急著擴大到不熟的領域'],
-    neutral: ['先記錄一個月的收支，再決定要不要改變什麼', '把大筆決定拆成幾次小額投入，降低一次押錯的風險', '搞清楚自己能承受多少損失，再看要不要進場'],
-    challenging: ['近期以守成為主，先別讓支出再往上加', '不熟的東西不要碰，怕錯過的心情本身就是風險', '先把固定支出盤一次，找出可以立刻停掉的那一筆'],
-  },
-  social: {
-    positive: ['主動釋出善意，現在的你說什麼別人都比較聽得進去', '趁關係熱絡時把重要的連結經營起來', '維持現在的來往頻率就好，不用刻意討好誰'],
-    neutral: ['與其猜別人怎麼想，不如直接問一句', '先想清楚你想從這段關係得到什麼，再決定投入多少', '從固定的小互動開始，關係是靠次數累積的'],
-    challenging: ['先退一步觀察，不用急著修補每一段關係', '把力氣留給真的在乎你的人，其他的可以先放著', '被誤解的時候先別急著辯解，時間會處理掉一部分'],
-  },
-  study: {
-    positive: ['照現在的節奏走下去，成果會反映在成績上', '狀態好的時候先攻最難的那一科，效率最高', '把有效的讀書方法固定成習慣，別一直換方法'],
-    neutral: ['先用一次小考或練習題確認弱點在哪，再分配時間', '把讀書計畫縮短到一週，跑完再檢討要不要調整', '搞清楚考試真正在考什麼，比一直往下讀更重要'],
-    challenging: ['先把基本題穩住，難題可以晚一點再處理', '進度落後時先減量，維持每天都有讀比一次讀很久有用', '卡住就去問人，自己鑽牛角尖最花時間'],
-  },
-  general: {
-    positive: ['順著現在的節奏走，不需要特別做什麼', '狀態不錯的時候，適合把想做很久的事排進行程', '維持現在的做法就好，不用急著改變什麼'],
-    neutral: ['先把最在意的那一件事挑出來處理，其他的可以等', '給自己一個檢查點，到那天再用結果決定下一步', '資訊不夠就先去問、去查，不要用猜的做決定'],
-    challenging: ['先慢下來，把眼前最急的一件事處理完再說', '這段時間不適合做重大決定，先穩住日常就好', '需要休息就休息，不用把每件事都扛在自己身上'],
-  },
-  decision: {
-    positive: ['目前條件支持往前，但仍要確認現實成本是否能承受', '可以先走一個可回頭的小步驟，用實際結果驗證方向', '優勢已經浮現，接下來要把承諾、期限與資源說清楚'],
-    neutral: ['先補齊最關鍵的一項資訊，再決定會更穩妥', '把兩邊不能接受的代價各寫一條，答案會更清楚', '先設定一個檢查點，不必今天就把所有後路封死'],
-    challenging: ['目前阻力高於助力，先處理風險再決定是否推進', '暫緩不是放棄，先確認最壞情況是否承受得起', '不要只因為害怕錯過就答應，先看代價是否合理'],
-  },
-};
 
-/* keywords: prefer rich DB, fall back to legacy meaning strings */
 function cardKws(d, isTarot) {
   var c = d.card;
   if (isTarot && c.rich) return d.reversed ? c.rich.kr : c.rich.ku;
@@ -3696,24 +3643,15 @@ function cardLabel(d, isTarot) {
    the 7-context database covers every topic directly */
 var CAT_CTX = { love: 'love', career: 'career', wealth: 'wealth', decision: 'general', general: 'general', family: 'family', health: 'health', social: 'social', study: 'study' };
 
-/* 三張牌採奇數票避免平手；正逆位只決定方向，牌義本身用來說明成立條件與阻力。 */
+// A difficult card reversed is ambiguous. Count neither support nor resistance.
 function yesNoVerdict(drawn) {
-  var upright = drawn.filter(function (d) { return !d.reversed; }).length;
-  var total = drawn.length;
-  var label = upright === total ? '明顯偏向「是」'
-    : upright >= 2 ? '目前偏向「是」'
-      : upright === 1 ? '目前偏向「否」' : '明顯偏向「否」';
-  return { label: label, upright: upright, reversed: total - upright };
-}
-
-function renderYesNoResult(drawn) {
-  var verdict = yesNoVerdict(drawn);
-  var h = '<div style="border:1px solid rgba(201,169,110,.45);border-radius:10px;padding:17px;background:rgba(201,169,110,.07);margin-top:12px">';
-  h += '<div style="font:500 11px \'Noto Sans TC\',sans-serif;letter-spacing:.1em;color:#c9a96e">✧ 是／否結果 YES OR NO</div>';
-  h += '<div style="font:600 20px \'Noto Serif TC\',serif;color:#f0e9d8;margin-top:9px">' + verdict.label + '</div>';
-  h += '<div style="font:400 12px \'Noto Sans TC\',sans-serif;color:rgba(240,233,216,.78);margin-top:8px;line-height:1.8">正位 ' + verdict.upright + ' 張／逆位 ' + verdict.reversed + ' 張。這代表目前條件的傾向，不是結果保證；三張牌的內容會告訴你答案成立需要什麼，以及最大的阻力在哪裡。</div>';
-  h += '</div>';
-  return h;
+  const upright=drawn.filter(d=>!d.reversed).length;
+  const support=drawn.filter(d=>!d.reversed && !NEG_TAROT_IDS.includes(d.card?.id)).length;
+  const block=drawn.filter(d=>!!d.reversed!==NEG_TAROT_IDS.includes(d.card?.id)).length;
+  const score=support-block;
+  const label=score===3?'明顯偏向「是」':score===-3?'明顯偏向「否」':
+    score>0?'目前偏向「是」':score<0?'目前偏向「否」':'訊號不一致，暫時無法判斷';
+  return {label,upright,reversed:drawn.length-upright,support,block};
 }
 
 /* ---- position roles: the spread position actively reframes the card ---- */
@@ -4966,145 +4904,29 @@ function analyzeSpread(drawn, isTarot) {
   return out.map(function (text) { return refineTraditionalChineseCopy(text); });
 }
 
-/* ---- statistical layer over the whole draw ---- */
-var SUIT_INSIGHT = {
-  wands: '權杖能量集中，主軸在行動力與企圖心',
-  cups: '聖杯能量集中，主軸在情感與關係',
-  swords: '寶劍能量集中，主軸在思緒與溝通的拉扯',
-  pentacles: '錢幣能量集中，主軸在現實與資源',
-};
-function drawInsights(drawn, isTarot) {
-  var out = [];
-  var n = drawn.length;
-  if (!isTarot || n < 3) return out;
-  var majors = drawn.filter(function (d) { return d.card.arcana === 'major'; }).length;
-  if (majors / n >= 0.5) out.push('大牌比例偏高，這是人生層級的重要轉折，而非日常小事');
-  var suitCount = {};
-  drawn.forEach(function (d) { if (d.card.suit) suitCount[d.card.suit] = (suitCount[d.card.suit] || 0) + 1; });
-  var topSuit = null, topN = 0;
-  Object.keys(suitCount).forEach(function (s) { if (suitCount[s] > topN) { topN = suitCount[s]; topSuit = s; } });
-  if (topSuit && topN >= Math.max(2, Math.ceil(n / 2))) out.push(SUIT_INSIGHT[topSuit]);
-  var rev = drawn.filter(function (d) { return d.reversed; }).length;
-  if (rev / n >= 0.5) out.push('逆位偏多，內在阻力較大、能量暫時卡住');
-  return out.slice(0, 2);
+function currentReading() {
+  return ReadingGuide.build(state);
 }
 
-/* Free-form questions do not have a predefined answerTarget.  They still need
-   a first sentence that answers the wording the visitor actually entered.
-   For A-or-B and yes/no questions we can safely express the current direction;
-   other questions get a concise status lead before the card evidence. */
-function directQuestionLead(question, toneIdx, toneTxt) {
-  var q = String(question || '').trim();
-  if (!q) return '';
-  if (q.indexOf('還是') !== -1) {
-    var choices = q.replace(/[？?]\s*$/, '').split('還是');
-    if (choices.length === 2) {
-      var leftParts = choices[0].split(/[，,]/);
-      var left = leftParts[leftParts.length - 1].replace(/^(?:這|目前|現在)?是/, '').trim();
-      var right = choices[1].trim();
-      if (left && right) {
-        if (toneIdx === 0) return '直接回答：這組牌目前較接近「' + left + '」。';
-        if (toneIdx === 2) return '直接回答：這組牌目前較接近「' + right + '」。';
-        return '直接回答：現在還無法只選「' + left + '」或「' + right + '」，關鍵要看後續行動。';
-      }
-    }
+// Keep structured evidence for the advanced view, without publishing a
+// second conclusion or next step from the topic's generic template.
+function currentCardDetails(guide) {
+  if(guide.locked) return null;
+  const cards=state.spread==='grand'?ReadingGuide.positions(state).map(i=>state.drawn[i]):state.drawn;
+  const result=cardSubtopicReading(state.category,state.subtopic,cards);
+  if(!result?.available || !result.typed?.available) return result;
+  const typed=result.typed;
+  for(const section of Object.values(typed.sections)) {
+    if(section.text===typed.primaryAnswer)section.text=guide.lead;
+    else if(section.text===typed.action)section.text=guide.action;
   }
-  if (/是否|能不能|會不會|要不要/.test(q)) {
-    return '直接回答：' + (toneIdx === 0 ? '目前偏向「是」。' : toneIdx === 2 ? '目前偏向「否」。' : '目前條件不足，還不適合下定論。');
-  }
-  return '直接回答：這件事' + toneTxt + '。';
+  result.conclusion=typed.primaryAnswer=guide.lead;
+  result.action=typed.action=guide.action;
+  return result;
 }
 
 function overallReading() {
-  var isTarot = state.deck === 'tarot';
-  var drawn = state.drawn;
-  if (!drawn.length) return '';
-  if (isFreeLoveBox()) {
-    const box = buildLenormandLoveBox(drawn, state.question);
-    return [box.answer, ...box.evidence.map(e => '【' + e.name + '・' + e.position + '】' + e.text), box.action].join('\n');
-  }
-  var planned = buildPlannedQuestionReading(state.category,state.subtopic,drawn,posRole,activeCareerGoal());
-  if (planned) return polishSentence(planned.primaryAnswer + (planned.action ? '下一步：' + planned.action : ''));
-  var questionTopic = !isTarot && state.category === 'love' ? lenormandQuestionTopic(state.subtopic) : '';
-  if (questionTopic) {
-    var questionReading = buildLenormandQuestionReading(readingSchemaFor('love',state.subtopic),drawn,questionTopic);
-    return polishSentence(questionReading.primaryAnswer + (questionReading.action ? '下一步：' + questionReading.action : ''));
-  }
-  var score = 0;
-  drawn.forEach(function (d) {
-    if (isTarot) {
-      var neg = NEG_TAROT_IDS.indexOf(d.card.id) !== -1;
-      if (neg && !d.reversed) score -= 1;
-      else if (!neg && d.reversed) score -= 1;
-      else if (!neg && !d.reversed) score += 1; // reversed challenging card = release, neutral
-    } else {
-      score += NEG_LEN_NS.indexOf(d.card.n) !== -1 ? -1 : 1;
-    }
-  });
-  var ratio = score / drawn.length;
-  var toneIdx = ratio > 0.34 ? 0 : (ratio < -0.34 ? 2 : 1);
-  /* 語氣描述改成一般人一看就懂的說法：原本的「正向與提醒交織」「能量偏向沉澱與提醒」
-     是占卜圈的行話，第一次使用的人得先猜這是好是壞。 */
-  var toneTxt = ['整體看起來偏順利', '目前適合小幅嘗試，先不要加大投入', '提醒的成分比較多，適合先穩住再往前'][toneIdx];
-  var insights = drawInsights(drawn, isTarot);
-
-  /* 牌位名稱本身常常已經帶「的」（「過去的影響」「發展的結果」），再接一個
-     「的」就變成「過去的影響的『戒指』」。名稱有「的」時改用「在」。 */
-  function cardClause(d) {
-    var pos = d.pos.zh;
-    var head = pos.indexOf('的') !== -1
-      ? (cardLabel(d, isTarot) + '在' + pos)
-      : (pos + '的' + cardLabel(d, isTarot));
-    return head + '——' + roleLead(posRole(pos), cardKw(d, isTarot, 2), d);
-  }
-  var parts = [];
-  var tail = '';
-  if (drawn.length === 1) {
-    parts.push('你抽到的' + cardLabel(drawn[0], isTarot) + '，帶來' + cardKw(drawn[0], isTarot, 3) + '的訊息');
-  } else if (drawn.length <= 3) {
-    drawn.forEach(function (d) { parts.push(cardClause(d)); });
-  } else {
-    var ci = -1;
-    for (var i = 1; i < drawn.length - 1; i++) {
-      if (/阻礙|挑戰|恐懼/.test(drawn[i].pos.zh)) { ci = i; break; }
-    }
-    if (ci === -1) ci = Math.floor(drawn.length / 2);
-    var rawPicks = drawn.length >= 5
-      ? [0, ci, Math.floor(drawn.length / 2), drawn.length - 2, drawn.length - 1]
-      : [0, ci, drawn.length - 1];
-    var picks = rawPicks.filter(function (v, i2, a) { return v >= 0 && v < drawn.length && a.indexOf(v) === i2; });
-    picks.forEach(function (pi) { parts.push(cardClause(drawn[pi])); });
-    tail = '其餘的牌' + (toneIdx === 0 ? '大多順勢支持這股流動' : '則提醒你留意過程中的變數');
-  }
-  /* 用抽到的牌做雜湊挑結尾句：同一組牌永遠得到同一句（結果可重現、可回顧），
-     不同組牌則會換句，不會每次都用同一段話收尾。 */
-  var adviceSet = CAT_ADVICE[state.category][['positive', 'neutral', 'challenging'][toneIdx]];
-  var adviceSeed = hashStr(drawn.map(function (d) { return (isTarot ? d.card.id : 'l' + d.card.n) + (d.reversed ? 'r' : 'u'); }).join('|'));
-  var advice = adviceSet[adviceSeed % adviceSet.length];
-  var relationship = drawn.length > 1 ? buildCardRelationship(drawn, isTarot) : '';
-  var directLead = directQuestionLead(state.question, toneIdx, toneTxt);
-
-  /* directQuestionLead 沒有題目可直接回答時會退回「這件事＋語氣」，
-     開頭再寫一次「這組牌＋同一個語氣」就變成同一句話連講兩遍：
-     「直接回答：這件事整體看起來偏順利。在事業上，這組牌整體看起來偏順利。」
-     前面已經講過語氣時，開頭就只留領域。 */
-  var leadHasTone = directLead.indexOf(toneTxt) !== -1;
-  function assemble(ins, withTail, nCards) {
-    var ps = parts.slice(0, nCards);
-    if (withTail && tail) ps = ps.concat([tail]);
-    var head;
-    if (leadHasTone) head = CAT_OPENERS[state.category] + '，' + (ins.length ? ins.join('；') + '。' : '');
-    else head = CAT_OPENERS[state.category] + '，這組牌' + toneTxt + (ins.length ? '；' + ins.join('；') : '') + '。';
-    return refineReadingCopy(directLead + head +
-      ps.join('；') + '。' + (relationship ? relationship : '') + '下一步：' + advice + '。');
-  }
-  var cap = drawn.length >= 5 ? 320 : 200;
-  var txt = assemble(insights, true, parts.length);
-  if (txt.length > cap) txt = assemble(insights, false, parts.length);
-  if (txt.length > cap) txt = assemble(insights, false, Math.min(3, parts.length));
-  if (txt.length > cap) txt = assemble(insights, false, 2);
-  if (txt.length > cap) txt = assemble(insights.slice(0, 1), false, 2);
-  return txt;
+  return state.drawn.length ? ReadingGuide.text(currentReading()) : '';
 }
 
 function shuffledIndices(n, count) {
@@ -5191,6 +5013,7 @@ function buildDrawn() {
     var orient = isTarot ? (d.reversed ? '（逆）' : '（正）') : '';
     return d.pos.zh + ': ' + d.card.nameZh + orient;
   }).join('　');
+  const guide=currentReading();
   var entry = {
     date: new Date().toISOString(),
     typeLabel: isTarot ? '塔羅' : '雷諾曼',
@@ -5202,15 +5025,15 @@ function buildDrawn() {
     timeframe: isTarot ? '' : timeframeLabel(),
     detail: {
       deck: state.deck,
-      overall: overallReading(),
-      analysis: analyzeSpread(state.drawn, isTarot),
-      pairs: (isTarot || state.spread === 'grand' || state.spread === 'box9') ? [] : lenPairs(state.drawn),
+      overall: ReadingGuide.text(guide),
+      analysis: guide.locked?[]:analyzeSpread(state.drawn, isTarot),
+      pairs: (guide.locked || isTarot || state.spread === 'grand' || state.spread === 'box9') ? [] : lenPairs(state.drawn),
       cards: state.drawn.map(function (d) {
         return {
           name: d.card.nameZh, nameEn: d.card.nameEn, pos: d.pos.zh, rev: isTarot ? d.reversed : null,
-          text: cardPosText(d, isTarot),
-          core: cardCoreMeaning(d, isTarot), blindSpot: cardBlindSpot(d, isTarot),
-          action: cardAction(d, isTarot), reminder: cardReminder(d, isTarot),
+          text: guide.locked?'':cardPosText(d, isTarot),
+          core: guide.locked?'':cardCoreMeaning(d, isTarot), blindSpot: guide.locked?'':cardBlindSpot(d, isTarot),
+          action: guide.locked?'':cardAction(d, isTarot), reminder: guide.locked?'':cardReminder(d, isTarot),
         };
       }),
       /* Phase 1A/1C/2A：新增欄位，僅在愛情或事業分類且選了具體子問題時才有值；不影響既有欄位／
@@ -5219,11 +5042,11 @@ function buildDrawn() {
          readingMode／cardReading／astroReading／combinedReading 是 Phase 1C 新增欄位（事業目前
          沒有星盤引擎，astroReading／combinedReading 固定為 null，readingMode 固定為 'cards'，
          不臨時捏造）；catKey 是 Phase 2A 純新增欄位，方便未來區分是哪個分類的子問題結果。 */
-      subtopic: (state.subtopic && plannedQuestionDefinition(state.category,state.subtopic)) ? (function () {
+      subtopic: (!guide.locked && state.subtopic && plannedQuestionDefinition(state.category,state.subtopic)) ? (function () {
         var def = plannedQuestionDefinition(state.category,state.subtopic);
         if (!def) return null;
         var hasAstroEngine = ['love', 'career', 'family', 'wealth', 'health', 'social', 'study', 'general'].indexOf(state.category) !== -1;
-        var cardRes = cardSubtopicReading(state.category, state.subtopic, state.drawn);
+        var cardRes = currentCardDetails(guide);
         var astroRes = (hasAstroEngine && state.readingMode === 'combined' && state.astroResult)
           ? astroCategoryReading(state.category, state.subtopic, state.astroResult, state.astroUnknownTime) : null;
         var combRes = (astroRes && astroRes.available) ? combinedReading(cardRes, astroRes, state.category, state.subtopic) : null;
@@ -5518,9 +5341,16 @@ function copyForAI() {
       ? '只解讀外貌與穿搭的象徵聯想，不從長相推斷人品、財力、性別或家庭背景；沒有外在風格線索的牌明說不足。'
       : '以實際可確認的陪伴、承諾、言行與關係安排解讀相處品質，不替對方評定好人或壞人。'));
   }
+  const guide=currentReading();
+  if (guide.locked) {
+    lines.push(ReadingGuide.text(guide));
+    state.drawn.forEach(d=>lines.push(d.pos.zh+' · '+cardLabel(d,isTarot)));
+    lines.push('請尊重上面的限制，不用牌面推翻當事人意願或替代專業判斷。');
+    return writeReadingCopy(lines);
+  }
   if (state.category === 'decision' && state.subtopic) {
     var decisionDef = plannedQuestionDefinition('decision',state.subtopic);
-    var decisionResult = cardSubtopicReading('decision',state.subtopic,state.drawn);
+    var decisionResult = currentCardDetails(guide);
     if (decisionDef && decisionResult.available) appendTypedReadingCopy(lines,decisionDef,decisionResult);
   }
   var safety = (typeof QUESTION_TAXONOMY !== 'undefined' && QUESTION_TAXONOMY[state.category])
@@ -5567,22 +5397,17 @@ function copyForAI() {
     if (reminder) lines.push('　一句提醒：' + reminder);
   });
   lines.push('');
-  if (!isTarot && state.drawn.length >= 2 && !isFreeLoveBox()) {
+  if (!isTarot && state.drawn.length >= 2 && !['box9','grand'].includes(state.spread)) {
     lines.push('組牌解讀：' + lenPairs(state.drawn).map(function (p2) { return p2.label + '＝' + p2.text; }).join('；'));
   }
-  lines.push('初步綜合解讀：' + overallReading());
+  lines.push('初步綜合解讀：' + ReadingGuide.text(guide));
   var _an = analyzeSpread(state.drawn, isTarot);
   if (_an.length) lines.push('牌陣分析：' + _an.join(' '));
-  if (isTarot && state.spread === 'yesno') {
-    var _yn = yesNoVerdict(state.drawn);
-    lines.push('是／否傾向：' + _yn.label + '（正位 ' + _yn.upright + ' 張／逆位 ' + _yn.reversed + ' 張）');
-    lines.push('判讀提醒：這是目前條件的象徵性傾向，不是結果保證；請綜合三張牌說明答案成立的條件、阻力與可採取的行動。');
-  }
   /* Phase 1A/1C：純新增段落，只有愛情分類且選了具體子問題時才會輸出，不影響既有輸出內容。
      combined 模式（且有 state.astroResult）時，額外附加星盤依據與綜合觀察段落。 */
   if (state.category === 'love' && state.subtopic) {
     var loveSubDef2 = (SUBTOPICS.love || []).filter(function (s) { return s.key === state.subtopic; })[0];
-    var subRes = loveSubDef2 ? cardSubtopicReading('love', state.subtopic, state.drawn) : null;
+    var subRes = loveSubDef2 ? currentCardDetails(guide) : null;
     if (subRes && subRes.available) {
       lines.push('');
       lines.push('具體問題解讀（牌卡）：' + loveSubDef2.zh);
@@ -5617,7 +5442,7 @@ function copyForAI() {
        career-talent 是 astro-only 子問題，cardSubtopicReading() 對它固定回傳 available:false，
        這裡會自動跳過牌卡段落，不會出現空標題。 */
     var careerSubDef2 = (SUBTOPICS.career || []).filter(function (s) { return s.key === state.subtopic; })[0];
-    var careerRes2 = careerSubDef2 ? cardSubtopicReading('career', state.subtopic, state.drawn) : null;
+    var careerRes2 = careerSubDef2 ? currentCardDetails(guide) : null;
     if (careerRes2 && careerRes2.available) {
       lines.push('');
       lines.push('具體問題解讀（事業）：' + careerSubDef2.zh);
@@ -5652,7 +5477,7 @@ function copyForAI() {
     }
   } else if (state.category === 'family' && state.subtopic) {
     var familySubDef2 = (SUBTOPICS.family || []).filter(function (s) { return s.key === state.subtopic; })[0];
-    var familyRes2 = familySubDef2 ? cardSubtopicReading('family', state.subtopic, state.drawn) : null;
+    var familyRes2 = familySubDef2 ? currentCardDetails(guide) : null;
     if (familyRes2 && familyRes2.available) {
       lines.push('');
       lines.push('具體問題解讀（家庭牌卡）：' + familySubDef2.zh);
@@ -5682,7 +5507,7 @@ function copyForAI() {
     }
   } else if (state.category === 'wealth' && state.subtopic) {
     var wealthSubDef2 = (SUBTOPICS.wealth || []).filter(function (s) { return s.key === state.subtopic; })[0];
-    var wealthRes2 = wealthSubDef2 ? cardSubtopicReading('wealth', state.subtopic, state.drawn) : null;
+    var wealthRes2 = wealthSubDef2 ? currentCardDetails(guide) : null;
     if (wealthRes2 && wealthRes2.available) {
       lines.push('');
       lines.push('具體問題解讀（財運牌卡）：' + wealthSubDef2.zh);
@@ -5711,7 +5536,7 @@ function copyForAI() {
     var remCat2 = state.category;
     var remNames2 = {health:'健康',social:'人際',study:'學業',general:'綜合'};
     var remSubDef2 = (SUBTOPICS[remCat2] || []).filter(function(s){return s.key===state.subtopic;})[0];
-    var remCardRes2 = remSubDef2 ? cardSubtopicReading(remCat2,state.subtopic,state.drawn) : null;
+    var remCardRes2 = remSubDef2 ? currentCardDetails(guide) : null;
     if (remCardRes2 && remCardRes2.available) {
       lines.push(''); lines.push('具體問題解讀（'+remNames2[remCat2]+'牌卡）：'+remSubDef2.zh);
       appendTypedReadingCopy(lines, remSubDef2, remCardRes2);
@@ -5734,6 +5559,9 @@ function copyForAI() {
   lines.push(personaInstructionLine());
   lines.push(readingAiStyleInstruction());
   lines.push('請先用一句話直接回答原始問題，再依牌陣位置整合各牌。最後只保留一項能在現實中執行的下一步。');
+  writeReadingCopy(lines);
+}
+function writeReadingCopy(lines) {
   var text = lines.join('\n');
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(flashCopied).catch(function () { fallbackCopy(text); });
